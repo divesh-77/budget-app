@@ -3,6 +3,7 @@ import { Alert, Animated, Appearance, KeyboardAvoidingView, Modal, Pressable, Sc
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CUR = 'Rs';
@@ -19,16 +20,19 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
-// Repeating reminder at 9 am on the due day. month is 1-12 for yearly bills
-async function remind(name, day, month) {
+// repeat is 'once', 'monthly' or 'yearly'
+async function remind(name, date, repeat) {
   const { granted } = await Notifications.requestPermissionsAsync();
   if (!granted) return null;
   const types = Notifications.SchedulableTriggerInputTypes;
-  const when = month ? { type: types.YEARLY, month: month - 1 } : { type: types.MONTHLY };
-  return Notifications.scheduleNotificationAsync({
-    content: { title: 'Payment due today', body: name },
-    trigger: { ...when, day, hour: 9, minute: 0 },
-  });
+  const time = { hour: date.getHours(), minute: date.getMinutes() };
+  const trigger =
+    repeat === 'once'
+      ? { type: types.DATE, date }
+      : repeat === 'monthly'
+        ? { type: types.MONTHLY, day: date.getDate(), ...time }
+        : { type: types.YEARLY, month: date.getMonth(), day: date.getDate(), ...time };
+  return Notifications.scheduleNotificationAsync({ content: { title: 'Payment due', body: name }, trigger });
 }
 
 const money = n => `${CUR} ${Math.round(n).toLocaleString()}`;
@@ -74,8 +78,8 @@ export default function Budget({ tab }) {
   const [splitCat, setSplitCat] = useState(null);
   const [splitAmount, setSplitAmount] = useState('');
   const [fav, setFav] = useState(false);
-  const [day, setDay] = useState('');
-  const [dueMonth, setDueMonth] = useState('');
+  const [due, setDue] = useState(new Date());
+  const [repeat, setRepeat] = useState('monthly');
   const [view, setView] = useState('Goals');
 
   // Reload each time this tab is opened, so all tabs show the same data
@@ -109,8 +113,8 @@ export default function Budget({ tab }) {
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
-    setDay('');
-    setDueMonth('');
+    setDue(new Date(Date.now() + 3600000));
+    setRepeat('monthly');
     setForm({ kind, goal });
   };
   const confirmDelete = action =>
@@ -130,18 +134,18 @@ export default function Budget({ tab }) {
       save({ payday: value });
     } else if (kind === 'debt') save({ debts: [...(data.debts || []), { id, name: name.trim() || 'Debt', total: value, paid: 0 }] });
     else if (kind === 'pay') save({ debts: data.debts.map(d => (d.id === goal ? { ...d, paid: Math.min(d.total, d.paid + value) } : d)) });
-    else if (kind === 'bill' || kind === 'yearly') {
-      const d = Number(day);
-      const m = kind === 'yearly' ? Number(dueMonth) : null;
-      if (!(Number.isInteger(d) && d >= 1 && d <= 28)) return Alert.alert('Enter a due day from 1 to 28');
-      if (kind === 'yearly' && !(Number.isInteger(m) && m >= 1 && m <= 12)) return Alert.alert('Enter a month from 1 to 12');
+    else if (kind === 'bill') {
+      const date = new Date(due);
+      date.setSeconds(0, 0);
+      if (repeat === 'once' && date <= new Date()) return Alert.alert('Pick a time in the future');
+      if (repeat === 'monthly' && date.getDate() > 28) return Alert.alert('For monthly bills, pick a day from 1 to 28');
       const title = name.trim() || 'Bill';
       let notice = null;
       try {
-        notice = await remind(title, d, m);
+        notice = await remind(title, date, repeat);
       } catch {}
       if (!notice) Alert.alert('Saved without a reminder', 'Notifications are not available or not allowed.');
-      save({ bills: [...(data.bills || []), { id, name: title, amount: value, day: d, month: m, notice }] });
+      save({ bills: [...(data.bills || []), { id, name: title, amount: value, repeat, date: date.toISOString(), day: date.getDate(), month: repeat === 'yearly' ? date.getMonth() + 1 : null, notice }] });
     } else if (kind === 'rule') {
       if (!name.trim()) return Alert.alert('Enter a word to match');
       save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
@@ -205,9 +209,21 @@ export default function Budget({ tab }) {
   const next = data.payday && (payDate(today.getMonth()) > start ? payDate(today.getMonth()) : payDate(today.getMonth() + 1));
   const wait = data.payday ? Math.round((next - start) / 86400000) : 0;
 
+  // Money in and out since the last payday, even if that was last month
+  const last = data.payday && (payDate(today.getMonth()) <= start ? payDate(today.getMonth()) : payDate(today.getMonth() - 1));
+  const cycle = data.items.filter(i => new Date(i.date) >= last);
+  const remaining = sum(cycle.filter(i => i.type === 'income')) - sum(cycle.filter(i => i.type === 'expense'));
+
   const bills = data.bills || [];
-  const monthly = sum(bills.filter(b => !b.month));
-  const yearly = sum(bills.filter(b => b.month));
+  // Bills saved earlier have no repeat or time, so work them out
+  const repeatOf = b => b.repeat || (b.month ? 'yearly' : 'monthly');
+  const monthly = sum(bills.filter(b => repeatOf(b) === 'monthly'));
+  const yearly = sum(bills.filter(b => repeatOf(b) === 'yearly'));
+  const when = b => {
+    const time = b.date ? new Date(b.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:00';
+    if (repeatOf(b) === 'once') return `Once on ${new Date(b.date).toLocaleDateString()} at ${time}`;
+    return repeatOf(b) === 'yearly' ? `Yearly on ${b.day}/${b.month} at ${time}` : `Monthly on day ${b.day} at ${time}`;
+  };
   const removeBill = b =>
     confirmDelete(() => {
       if (b.notice) Notifications.cancelScheduledNotificationAsync(b.notice).catch(() => {});
@@ -252,8 +268,8 @@ export default function Budget({ tab }) {
                 {data.payday ? (
                   <>
                     {row('Next payday', `${wait} day${wait === 1 ? '' : 's'}`)}
-                    {row('Left until then', money(income - spent), income < spent ? RED : GREEN)}
-                    {row('Per day', money(Math.max(0, income - spent) / wait))}
+                    {row('Left until then', money(remaining), remaining < 0 ? RED : GREEN)}
+                    {row('Per day', money(Math.max(0, remaining) / wait))}
                   </>
                 ) : (
                   <Text style={text}>Tap to set your payday</Text>
@@ -357,14 +373,11 @@ export default function Budget({ tab }) {
                     {row('True cost per month', money(monthly + yearly / 12))}
                     {row('Set aside for yearly', money(yearly / 12))}
                   </View>
-                  <View style={s.wrap}>
-                    {chip('+ Monthly', true, () => open('bill'))}
-                    {chip('+ Yearly', false, () => open('yearly'))}
-                  </View>
+                  {chip('+ New bill', true, () => open('bill'))}
                   {bills.map(b => (
                     <Tap key={b.id} style={card} onLongPress={() => removeBill(b)}>
                       {row(b.name, money(b.amount))}
-                      <Text style={text}>{b.month ? `Yearly on ${b.day}/${b.month}` : `Monthly on day ${b.day}`}{b.notice ? '  🔔' : ''}</Text>
+                      <Text style={text}>{when(b)}{b.notice ? '  🔔' : ''}</Text>
                     </Tap>
                   ))}
                 </>
@@ -410,14 +423,14 @@ export default function Budget({ tab }) {
       <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
         <KeyboardAvoidingView behavior="padding" style={s.shade}>
           <ScrollView style={s.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheet, { backgroundColor: c.card }]}>
-            <Text style={[text, s.center]}>{{ payday: 'Your payday', bill: 'Monthly bill', yearly: 'Yearly cost', debt: 'New debt', pay: 'Record payment', rule: 'New rule', limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
+            <Text style={[text, s.center]}>{{ payday: 'Your payday', bill: 'New bill', debt: 'New debt', pay: 'Record payment', rule: 'New rule', limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
             {(form?.kind === 'expense' || form?.kind === 'income') && (
               <View style={s.wrap}>
                 {['expense', 'income'].map(k => chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () => setForm({ kind: k })))}
               </View>
             )}
             {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
-            {['goal', 'bill', 'yearly', 'debt'].includes(form?.kind) && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor="#888" />}
+            {['goal', 'bill', 'debt'].includes(form?.kind) && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor="#888" />}
             {form?.kind === 'rule' ? (
               <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Word, e.g. uber" placeholderTextColor="#888" />
             ) : (
@@ -436,8 +449,13 @@ export default function Budget({ tab }) {
                 {splitCat && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={splitAmount} onChangeText={setSplitAmount} keyboardType="decimal-pad" placeholder={`Amount for ${splitCat}`} placeholderTextColor="#888" />}
               </>
             )}
-            {(form?.kind === 'bill' || form?.kind === 'yearly') && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={day} onChangeText={setDay} keyboardType="number-pad" placeholder="Due day (1-28)" placeholderTextColor="#888" />}
-            {form?.kind === 'yearly' && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={dueMonth} onChangeText={setDueMonth} keyboardType="number-pad" placeholder="Month (1-12)" placeholderTextColor="#888" />}
+            {form?.kind === 'bill' && (
+              <>
+                <View style={s.wrap}>{['once', 'monthly', 'yearly'].map(r => chip(r[0].toUpperCase() + r.slice(1), repeat === r, () => setRepeat(r)))}</View>
+                <Text style={text}>Remind me on</Text>
+                <DateTimePicker value={due} mode="datetime" display="spinner" themeVariant={data.dark ? 'dark' : 'light'} onChange={(e, d) => d && setDue(d)} />
+              </>
+            )}
             {chip('Save', true, submit)}
             {chip('Cancel', false, () => setForm(null))}
           </ScrollView>
