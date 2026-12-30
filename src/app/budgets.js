@@ -1,2 +1,4 @@
 import Budget from '../Budget';
-export default () => <Budget tab="Budgets" />;
+export default function BudgetsScreen() {
+  return <Budget tab="Budgets" />;
+}

@@ -1,2 +1,4 @@
 import Budget from '../Budget';
-export default () => <Budget tab="Settings" />;
+export default function SettingsScreen() {
+  return <Budget tab="Settings" />;
+}

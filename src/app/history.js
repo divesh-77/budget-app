@@ -1,2 +1,4 @@
 import Budget from '../Budget';
-export default () => <Budget tab="History" />;
+export default function HistoryScreen() {
+  return <Budget tab="History" />;
+}
