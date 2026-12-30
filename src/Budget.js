@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Appearance, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CUR = 'Rs';
@@ -14,6 +15,22 @@ const THEMES = {
   light: { bg: '#F1F3F6', card: '#FFFFFE', text: '#171A2B', soft: '#E3E7ED' },
   dark: { bg: '#0F111A', card: '#1B1E2B', text: '#F1F2F8', soft: '#2B2F40' },
 };
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+// Repeating reminder at 9 am on the due day. month is 1-12 for yearly bills
+async function remind(name, day, month) {
+  const { granted } = await Notifications.requestPermissionsAsync();
+  if (!granted) return null;
+  const types = Notifications.SchedulableTriggerInputTypes;
+  const when = month ? { type: types.YEARLY, month: month - 1 } : { type: types.MONTHLY };
+  return Notifications.scheduleNotificationAsync({
+    content: { title: 'Payment due today', body: name },
+    trigger: { ...when, day, hour: 9, minute: 0 },
+  });
+}
+
 const money = n => `${CUR} ${Math.round(n).toLocaleString()}`;
 const sum = list => list.reduce((t, i) => t + i.amount, 0);
 
@@ -53,6 +70,13 @@ export default function Budget({ tab }) {
   const [name, setName] = useState('');
   const [cat, setCat] = useState('Food');
   const [search, setSearch] = useState('');
+  const [note, setNote] = useState('');
+  const [splitCat, setSplitCat] = useState(null);
+  const [splitAmount, setSplitAmount] = useState('');
+  const [fav, setFav] = useState(false);
+  const [day, setDay] = useState('');
+  const [dueMonth, setDueMonth] = useState('');
+  const [view, setView] = useState('Goals');
 
   // Reload each time this tab is opened, so all tabs show the same data
   useFocusEffect(
@@ -81,21 +105,61 @@ export default function Budget({ tab }) {
   const open = (kind, goal) => {
     setAmount('');
     setName('');
+    setNote('');
+    setSplitCat(null);
+    setSplitAmount('');
+    setFav(false);
+    setDay('');
+    setDueMonth('');
     setForm({ kind, goal });
   };
   const confirmDelete = action =>
     Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
 
-  const submit = () => {
+  const submit = async () => {
     const value = Number(amount.replace(/,/g, ''));
-    if (!(value > 0)) return Alert.alert('Enter an amount above 0');
+    if (form.kind !== 'rule' && !(value > 0)) return Alert.alert('Enter an amount above 0');
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
     else if (kind === 'limit') save({ limits: { ...data.limits, [goal]: value } });
     else if (kind === 'goal') save({ goals: [...data.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] });
     else if (kind === 'deposit') save({ goals: data.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) });
-    else save({ items: [{ id, amount: value, type: kind, category: kind === 'income' ? 'Income' : cat, date: new Date().toISOString() }, ...data.items] });
+    else if (kind === 'payday') {
+      if (!(Number.isInteger(value) && value <= 31)) return Alert.alert('Enter a day from 1 to 31');
+      save({ payday: value });
+    } else if (kind === 'debt') save({ debts: [...(data.debts || []), { id, name: name.trim() || 'Debt', total: value, paid: 0 }] });
+    else if (kind === 'pay') save({ debts: data.debts.map(d => (d.id === goal ? { ...d, paid: Math.min(d.total, d.paid + value) } : d)) });
+    else if (kind === 'bill' || kind === 'yearly') {
+      const d = Number(day);
+      const m = kind === 'yearly' ? Number(dueMonth) : null;
+      if (!(Number.isInteger(d) && d >= 1 && d <= 28)) return Alert.alert('Enter a due day from 1 to 28');
+      if (kind === 'yearly' && !(Number.isInteger(m) && m >= 1 && m <= 12)) return Alert.alert('Enter a month from 1 to 12');
+      const title = name.trim() || 'Bill';
+      let notice = null;
+      try {
+        notice = await remind(title, d, m);
+      } catch {}
+      if (!notice) Alert.alert('Saved without a reminder', 'Notifications are not available or not allowed.');
+      save({ bills: [...(data.bills || []), { id, name: title, amount: value, day: d, month: m, notice }] });
+    } else if (kind === 'rule') {
+      if (!name.trim()) return Alert.alert('Enter a word to match');
+      save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
+    } else {
+      // A matching rule wins over the picked category
+      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
+      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      const base = { type: kind, note: note.trim(), date: new Date().toISOString() };
+      const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
+      if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
+      const added = [{ ...base, id, category, amount: value - part }];
+      if (part) added.push({ ...base, id: id + 's', category: splitCat, amount: part });
+      const favorites = data.favorites || [];
+      save({
+        items: [...added, ...data.items],
+        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim() }] : favorites,
+      });
+    }
     setForm(null);
   };
 
@@ -125,6 +189,30 @@ export default function Budget({ tab }) {
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
     </Tap>
   );
+
+  const logFavorite = f => {
+    const item = { ...f, id: Date.now().toString(), date: new Date().toISOString() };
+    save({ items: [item, ...data.items] });
+  };
+
+  // Same type, category, amount and day, unless you already kept it
+  const key = i => [i.type, i.category, i.amount, new Date(i.date).toDateString()].join('|');
+  const duplicates = data.items.filter((i, n) => !i.checked && data.items.findIndex(x => key(x) === key(i)) < n);
+
+  // Payday countdown (short months use their last day)
+  const payDate = m => new Date(today.getFullYear(), m, Math.min(data.payday, new Date(today.getFullYear(), m + 1, 0).getDate()));
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const next = data.payday && (payDate(today.getMonth()) > start ? payDate(today.getMonth()) : payDate(today.getMonth() + 1));
+  const wait = data.payday ? Math.round((next - start) / 86400000) : 0;
+
+  const bills = data.bills || [];
+  const monthly = sum(bills.filter(b => !b.month));
+  const yearly = sum(bills.filter(b => b.month));
+  const removeBill = b =>
+    confirmDelete(() => {
+      if (b.notice) Notifications.cancelScheduledNotificationAsync(b.notice).catch(() => {});
+      save({ bills: bills.filter(x => x.id !== b.id) });
+    });
 
   const bar = (part, color) => (
     <View style={[s.track, { backgroundColor: c.soft }]}>
@@ -160,10 +248,33 @@ export default function Budget({ tab }) {
                 {row('Income', money(income), GREEN)}
                 {row('Spent', money(spent), RED)}
               </Tap>
+              <Tap style={card} onPress={() => open('payday')}>
+                {data.payday ? (
+                  <>
+                    {row('Next payday', `${wait} day${wait === 1 ? '' : 's'}`)}
+                    {row('Left until then', money(income - spent), income < spent ? RED : GREEN)}
+                    {row('Per day', money(Math.max(0, income - spent) / wait))}
+                  </>
+                ) : (
+                  <Text style={text}>Tap to set your payday</Text>
+                )}
+              </Tap>
               <View style={s.wrap}>
                 {chip('+ Expense', true, () => open('expense'))}
                 {chip('+ Income', false, () => open('income'))}
               </View>
+              {(data.favorites || []).length > 0 && (
+                <>
+                  <Text style={text}>Favorites (tap to log, hold to remove)</Text>
+                  <View style={s.wrap}>
+                    {data.favorites.map(f => (
+                      <Tap key={f.id} style={[s.chip, { backgroundColor: c.card }]} onPress={() => logFavorite(f)} onLongPress={() => confirmDelete(() => save({ favorites: data.favorites.filter(x => x.id !== f.id) }))}>
+                        <Text style={text}>{ICONS[f.category]} {f.note || f.category} {money(f.amount)}</Text>
+                      </Tap>
+                    ))}
+                  </View>
+                </>
+              )}
               <Text style={text}>Recent</Text>
               {data.items.slice(0, 3).map(entry)}
               <View style={card}>
@@ -186,6 +297,15 @@ export default function Budget({ tab }) {
           {tab === 'History' && (
             <>
               <TextInput style={[s.input, { backgroundColor: c.card, color: c.text }]} value={search} onChangeText={setSearch} placeholder="Search category" placeholderTextColor="#888" />
+              {duplicates.map(i => (
+                <View key={'d' + i.id} style={card}>
+                  {row(`Possible duplicate: ${i.category}`, money(i.amount), RED)}
+                  <View style={s.wrap}>
+                    {chip('Keep both', false, () => save({ items: data.items.map(x => (x.id === i.id ? { ...x, checked: true } : x)) }))}
+                    {chip('Delete copy', true, () => save({ items: data.items.filter(x => x.id !== i.id) }))}
+                  </View>
+                </View>
+              ))}
               {data.items.filter(i => i.category.toLowerCase().includes(search.toLowerCase())).map(entry)}
             </>
           )}
@@ -216,6 +336,9 @@ export default function Budget({ tab }) {
 
           {tab === 'Goals' && (
             <>
+              <View style={s.wrap}>{['Goals', 'Bills', 'Debts'].map(v => chip(v, view === v, () => setView(v)))}</View>
+              {view === 'Goals' && (
+                <>
               {chip('+ New goal', true, () => open('goal'))}
               {data.goals.map(g => (
                 <Tap key={g.id} style={card} onPress={() => open('deposit', g.id)} onLongPress={() => confirmDelete(() => save({ goals: data.goals.filter(x => x.id !== g.id) }))}>
@@ -224,12 +347,57 @@ export default function Budget({ tab }) {
                 </Tap>
               ))}
               <Text style={text}>Tap a goal to add money. Press and hold to delete.</Text>
+                </>
+              )}
+              {view === 'Bills' && (
+                <>
+                  <View style={card}>
+                    {row('Monthly bills', money(monthly))}
+                    {row('Yearly costs', money(yearly))}
+                    {row('True cost per month', money(monthly + yearly / 12))}
+                    {row('Set aside for yearly', money(yearly / 12))}
+                  </View>
+                  <View style={s.wrap}>
+                    {chip('+ Monthly', true, () => open('bill'))}
+                    {chip('+ Yearly', false, () => open('yearly'))}
+                  </View>
+                  {bills.map(b => (
+                    <Tap key={b.id} style={card} onLongPress={() => removeBill(b)}>
+                      {row(b.name, money(b.amount))}
+                      <Text style={text}>{b.month ? `Yearly on ${b.day}/${b.month}` : `Monthly on day ${b.day}`}{b.notice ? '  🔔' : ''}</Text>
+                    </Tap>
+                  ))}
+                </>
+              )}
+              {view === 'Debts' && (
+                <>
+                  {chip('+ New debt', true, () => open('debt'))}
+                  {(data.debts || []).map(d => (
+                    <Tap key={d.id} style={card} onPress={() => open('pay', d.id)} onLongPress={() => confirmDelete(() => save({ debts: data.debts.filter(x => x.id !== d.id) }))}>
+                      {row(d.name, `${money(d.total - d.paid)} left`)}
+                      {bar(d.paid / d.total, GREEN)}
+                    </Tap>
+                  ))}
+                  <Text style={text}>Tap a debt to record a payment.</Text>
+                </>
+              )}
             </>
           )}
+
           {tab === 'Settings' && (
             <>
               {chip(data.dark ? '☀️ Switch to light mode' : '🌙 Switch to dark mode', false, () => save({ dark: !data.dark }))}
-              {chip('Reset all data', false, () => confirmDelete(() => save({ budget: 0, items: [], goals: [], limits: {} })))}
+              <Text style={text}>Category rules (hold to delete)</Text>
+              {(data.rules || []).map(r => (
+                <Tap key={r.id} style={card} onLongPress={() => confirmDelete(() => save({ rules: data.rules.filter(x => x.id !== r.id) }))}>
+                  {row(`Note has "${r.word}"`, r.category)}
+                </Tap>
+              ))}
+              {chip('+ New rule', true, () => open('rule'))}
+              {chip('Reset all data', false, () => confirmDelete(() => {
+                Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+                save({ budget: 0, items: [], goals: [], limits: {}, favorites: [], rules: [], bills: [], debts: [], payday: 0 });
+              }))}
             </>
           )}
         </Slide>
@@ -241,19 +409,38 @@ export default function Budget({ tab }) {
 
       <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
         <KeyboardAvoidingView behavior="padding" style={s.shade}>
-          <View style={[s.sheet, { backgroundColor: c.card }]}>
-            <Text style={[text, s.center]}>{{ limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
+          <ScrollView style={s.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheet, { backgroundColor: c.card }]}>
+            <Text style={[text, s.center]}>{{ payday: 'Your payday', bill: 'Monthly bill', yearly: 'Yearly cost', debt: 'New debt', pay: 'Record payment', rule: 'New rule', limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
             {(form?.kind === 'expense' || form?.kind === 'income') && (
               <View style={s.wrap}>
                 {['expense', 'income'].map(k => chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () => setForm({ kind: k })))}
               </View>
             )}
-            {form?.kind === 'expense' && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
-            {form?.kind === 'goal' && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Goal name" placeholderTextColor="#888" />}
-            <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor="#888" />
+            {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
+            {['goal', 'bill', 'yearly', 'debt'].includes(form?.kind) && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor="#888" />}
+            {form?.kind === 'rule' ? (
+              <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Word, e.g. uber" placeholderTextColor="#888" />
+            ) : (
+            <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : 'Amount'} placeholderTextColor="#888" />
+            )}
+            {(form?.kind === 'expense' || form?.kind === 'income') && (
+              <>
+                <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor="#888" />
+                {chip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
+              </>
+            )}
+            {form?.kind === 'expense' && (
+              <>
+                <Text style={text}>Split part into (optional)</Text>
+                <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, splitCat === k, () => setSplitCat(splitCat === k ? null : k)))}</View>
+                {splitCat && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={splitAmount} onChangeText={setSplitAmount} keyboardType="decimal-pad" placeholder={`Amount for ${splitCat}`} placeholderTextColor="#888" />}
+              </>
+            )}
+            {(form?.kind === 'bill' || form?.kind === 'yearly') && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={day} onChangeText={setDay} keyboardType="number-pad" placeholder="Due day (1-28)" placeholderTextColor="#888" />}
+            {form?.kind === 'yearly' && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={dueMonth} onChangeText={setDueMonth} keyboardType="number-pad" placeholder="Month (1-12)" placeholderTextColor="#888" />}
             {chip('Save', true, submit)}
             {chip('Cancel', false, () => setForm(null))}
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
@@ -278,6 +465,7 @@ const s = StyleSheet.create({
   column: { width: 10, borderRadius: 4 },
   fab: { position: 'absolute', right: 20, bottom: 100 },
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' },
+  scroll: { flexGrow: 0, maxHeight: '85%' },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, gap: 12 },
   input: { borderRadius: 14, padding: 16, fontSize: 20 },
 });
