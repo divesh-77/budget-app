@@ -1,4 +1,4 @@
-import { CURRENCIES } from '../constants/budget';
+import { CURRENCY } from '../constants/budget';
 
 export function buildProfileChange(draft, data) {
   const age = draft.age.trim();
@@ -32,7 +32,7 @@ export function buildProfileChange(draft, data) {
       income: income ? Number(income) : null,
       savings: savings ? Number(savings) : null,
       salaryDate: salaryDate ? Number(salaryDate) : null,
-      currency: CURRENCIES[draft.currency] ? draft.currency : 'INR',
+      currency: CURRENCY.code,
     },
   };
   if (budget !== String(data.budget || '')) change.budget = Number(budget);

@@ -1,10 +1,9 @@
 export const BUDGET_STORAGE_KEY = 'budget-data';
 
-export const CURRENCIES = {
-  INR: { symbol: '₹', label: 'Indian Rupee' },
-  USD: { symbol: '$', label: 'US Dollar' },
-  EUR: { symbol: '€', label: 'Euro' },
-  GBP: { symbol: '£', label: 'British Pound' },
+export const CURRENCY = {
+  code: 'LKR',
+  symbol: 'Rs.',
+  label: 'Sri Lankan Rupee',
 };
 
 export const CATEGORIES = {

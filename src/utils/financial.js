@@ -1,13 +1,11 @@
-import { CURRENCIES } from '../constants/budget';
+import { CURRENCY } from '../constants/budget';
 
 export const sumAmounts = items =>
   items.reduce((total, item) => total + Number(item.amount || 0), 0);
 
-export const formatMoney = (amount, currency = 'INR') => {
-  const code = CURRENCIES[currency] ? currency : 'INR';
+export const formatMoney = (amount) => {
   const rounded = Math.round(Number(amount || 0));
-  const locale = code === 'INR' ? 'en-IN' : 'en-US';
-  return `${CURRENCIES[code].symbol} ${rounded.toLocaleString(locale)}`;
+  return `${CURRENCY.symbol} ${rounded.toLocaleString('en-LK')}`;
 };
 
 export const parseAmount = value =>

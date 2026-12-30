@@ -3,7 +3,7 @@ import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
-import { AVATAR_COLORS, CURRENCIES } from '../constants/budget';
+import { AVATAR_COLORS, CURRENCY } from '../constants/budget';
 import { buildProfileChange } from '../utils/profile';
 import { COLORS } from '../theme/theme';
 
@@ -12,7 +12,7 @@ export function Profile({ data, c, onSave }) {
   const [busy, setBusy] = useState(false);
   const current = {
     name: '', username: '', age: '', occupation: '', income: null, savings: null,
-    salaryDate: null, currency: 'INR', color: 'Indigo', pictureUri: null, ...data.profile,
+    salaryDate: null, currency: CURRENCY.code, color: 'Indigo', pictureUri: null, ...data.profile,
   };
   const accent = data.dark ? '#72B9FF' : '#0066C9';
   const close = () => { if (!busy) setDraft(null); };
@@ -189,25 +189,12 @@ export function Profile({ data, c, onSave }) {
                 {field('payday', 'Payday', 'Day of month (1–31)', 'number-pad', 2)}
                 {field('salaryDate', 'Salary date', 'Optional (1–31)', 'number-pad', 2)}
               </View>
-              <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>Currency</Text>
               <View style={[profileStyles.card, { backgroundColor: c.card }]}>
-                <View style={profileStyles.wrap}>
-                  {Object.entries(CURRENCIES).map(([code, item]) => (
-                    <Pressable
-                      key={code}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.label}
-                      accessibilityState={{ selected: draft.currency === code }}
-                      disabled={busy}
-                      onPress={() => update('currency', code)}
-                      style={[profileStyles.chip, { backgroundColor: draft.currency === code ? COLORS.blue : c.soft }]}>
-                      <Text style={{ color: draft.currency === code ? '#fff' : c.text, fontWeight: '700' }}>{code} · {item.symbol}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <Text style={{ color: c.text, fontSize: 15, fontWeight: '700' }}>Currency</Text>
+                <Text style={{ color: c.text, fontSize: 17 }}>Rs. — Sri Lankan Rupee</Text>
               </View>
               <Text style={{ color: c.text, opacity: 0.75, lineHeight: 20 }}>
-                Budget and payday update Home. Income estimates do not create transactions. Changing currency only changes display; existing amounts are not converted. Clear a field to remove it.
+                Budget and payday update Home. Income estimates do not create transactions. Clear a field to remove it.
               </Text>
             </ScrollView>
           </SafeAreaView>

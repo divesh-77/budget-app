@@ -49,7 +49,7 @@ export default function Budget({ tab }) {
   if (!data) return null;
 
   const c = data.dark ? THEMES.dark : THEMES.light;
-  const money = n => formatMoney(n, data.profile?.currency);
+  const money = n => formatMoney(n);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
   const hour = new Date().getHours();
   const greeting = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (profileName ? `, ${profileName.split(/\s+/)[0]}` : '');

@@ -11,9 +11,11 @@ export const defaultBudgetData = {
 
 export async function loadBudgetData() {
   const value = await AsyncStorage.getItem(BUDGET_STORAGE_KEY);
-  return value
+  const data = value
     ? { ...defaultBudgetData, ...JSON.parse(value) }
     : { ...defaultBudgetData };
+  if (data.profile) data.profile = { ...data.profile, currency: 'LKR' };
+  return data;
 }
 
 export async function saveBudgetData(data) {
