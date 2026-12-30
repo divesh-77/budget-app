@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BUDGET_STORAGE_KEY } from '../constants/budget';
+import { BUDGET_STORAGE_KEY, CATEGORIES } from '../constants/budget';
 
 export const defaultBudgetData = {
   budget: 0,
@@ -7,6 +7,10 @@ export const defaultBudgetData = {
   goals: [],
   dark: false,
   profile: null,
+  categories: Object.fromEntries(Object.entries(CATEGORIES).map(([name, color]) => [
+    name,
+    { name, color, icon: { Food: '🍲', Transport: '🛺', Bills: '🧾', Shopping: '🛒', Fun: '🎲', Other: '🗂️' }[name] || '🏷️', subcategories: [], budget: 0 },
+  ])),
 };
 
 export async function loadBudgetData() {
@@ -15,6 +19,12 @@ export async function loadBudgetData() {
     ? { ...defaultBudgetData, ...JSON.parse(value) }
     : { ...defaultBudgetData };
   if (data.profile) data.profile = { ...data.profile, currency: 'LKR' };
+  if (!data.categories) {
+    data.categories = Object.fromEntries(Object.entries(CATEGORIES).map(([name, color]) => [
+      name,
+      { name, color, icon: { Food: '🍲', Transport: '🛺', Bills: '🧾', Shopping: '🛒', Fun: '🎲', Other: '🗂️' }[name] || '🏷️', subcategories: [], budget: 0 },
+    ]));
+  }
   return data;
 }
 

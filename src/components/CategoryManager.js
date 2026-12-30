@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { categorySpending, subcategorySpending } from '../utils/categories';
+
+const ICONS = ['🍲', '🛺', '🧾', '🛒', '🎲', '🗂️', '🏷️', '☕', '🏠', '✈️', '❤️', '🎓'];
+const COLORS = ['#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6', '#94A3B8', '#EF4444', '#22C55E'];
+
+export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
+  const [editing, setEditing] = useState(null);
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('🏷️');
+  const [color, setColor] = useState(COLORS[0]);
+  const [budget, setBudget] = useState('');
+  const [subcategories, setSubcategories] = useState([]);
+  const [subcategory, setSubcategory] = useState('');
+  const [reassignTo, setReassignTo] = useState('');
+
+  const close = () => {
+    setEditing(null);
+    onClose();
+  };
+
+  const categories = data.categories || {};
+  const openNew = () => {
+    setEditing('');
+    setName('');
+    setIcon('🏷️');
+    setColor(COLORS[0]);
+    setBudget('');
+    setSubcategories([]);
+  };
+  const openEdit = (key, value) => {
+    setEditing(key);
+    setName(key);
+    setIcon(value.icon || '🏷️');
+    setColor(value.color || COLORS[0]);
+    setBudget(value.budget ? String(value.budget) : '');
+    setSubcategories(value.subcategories || []);
+  };
+  const saveCategory = () => {
+    const cleanName = name.trim();
+    if (!cleanName) return Alert.alert('Category name required', 'Enter a name for this category.');
+    if (editing && editing !== cleanName && categories[cleanName])
+      return Alert.alert('Category already exists', 'Choose a different name.');
+    const amount = Number(budget || 0);
+    if (!Number.isFinite(amount) || amount < 0)
+      return Alert.alert('Invalid budget', 'Enter zero or a positive category budget.');
+    const next = { ...categories };
+    if (editing && editing !== cleanName) {
+      delete next[editing];
+      Object.keys(next).forEach(() => {});
+    }
+    next[cleanName] = { name: cleanName, icon, color, budget: amount, subcategories };
+    onSave({ categories: next, renamedCategory: editing && editing !== cleanName ? { from: editing, to: cleanName } : null });
+    setEditing(cleanName);
+  };
+  const addSubcategory = () => {
+    const clean = subcategory.trim();
+    if (!clean) return;
+    if (!subcategories.includes(clean)) setSubcategories([...subcategories, clean]);
+    setSubcategory('');
+  };
+
+  const deleteCategory = key => {
+    if (Object.keys(categories).length <= 1) {
+      Alert.alert('Cannot delete category', 'Keep at least one category.');
+      return;
+    }
+    const target = reassignTo || Object.keys(categories).find(name => name !== key);
+    if (!target || target === key) return;
+    Alert.alert(
+      'Delete category?',
+      `Existing transactions in "${key}" will be reassigned to "${target}".`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => onSave({
+            categories: Object.fromEntries(Object.entries(categories).filter(([name]) => name !== key)),
+            deletedCategory: { from: key, to: target },
+          }),
+        },
+      ]
+    );
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
+          <Pressable accessibilityRole="button" onPress={close} hitSlop={10}><Text style={{ color: '#0066C9', fontSize: 17 }}>Close</Text></Pressable>
+          <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Categories</Text>
+          <Pressable accessibilityRole="button" onPress={openNew} hitSlop={10}><Text style={{ color: '#0066C9', fontSize: 17, fontWeight: '700' }}>New</Text></Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 64 }}>
+          {!editing && Object.entries(categories).map(([key, value]) => {
+            const spending = categorySpending(data.items || [], key);
+            return (
+              <Pressable key={key} onPress={() => openEdit(key, value)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{value.icon || '🏷️'}  {key}</Text>
+                  <Text style={{ color: c.text, fontWeight: '700' }}>{money(spending)}</Text>
+                </View>
+                {value.budget > 0 && (
+                  <Text style={{ color: c.text, opacity: 0.65 }}>{money(spending)} of {money(value.budget)} budget</Text>
+                )}
+                {(value.subcategories || []).length > 0 && (
+                  <Text style={{ color: c.text, opacity: 0.65 }}>{value.subcategories.join(' · ')}</Text>
+                )}
+              </Pressable>
+            );
+          })}
+
+          {editing !== null && (
+            <View style={{ backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 14 }}>
+              <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>{editing ? 'Edit category' : 'New category'}</Text>
+              <TextInput value={name} onChangeText={setName} placeholder="Category name" placeholderTextColor="#888" style={{ color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14, fontSize: 17 }} />
+              <Text style={{ color: c.text, fontWeight: '700' }}>Icon</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {ICONS.map(value => <Pressable key={value} onPress={() => setIcon(value)} style={{ backgroundColor: icon === value ? '#2E92E4' : c.soft, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 20 }}>{value}</Text></Pressable>)}
+              </View>
+              <Text style={{ color: c.text, fontWeight: '700' }}>Color</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {COLORS.map(value => <Pressable key={value} onPress={() => setColor(value)} style={{ backgroundColor: value, width: 36, height: 36, borderRadius: 18, borderWidth: color === value ? 3 : 0, borderColor: c.text }} />)}
+              </View>
+              <TextInput value={budget} onChangeText={setBudget} keyboardType="decimal-pad" placeholder="Monthly category budget (optional)" placeholderTextColor="#888" style={{ color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14, fontSize: 17 }} />
+              <Text style={{ color: c.text, fontWeight: '700' }}>Subcategories</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput value={subcategory} onChangeText={setSubcategory} placeholder="Add subcategory" placeholderTextColor="#888" style={{ flex: 1, color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14 }} />
+                <Pressable onPress={addSubcategory} style={{ backgroundColor: '#2E92E4', borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>Add</Text></Pressable>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {subcategories.map(value => (
+                  <Pressable key={value} onPress={() => setSubcategories(subcategories.filter(item => item !== value))} style={{ backgroundColor: c.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <Text style={{ color: c.text }}>{value} ×</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {editing && (
+                <>
+                  <Text style={{ color: c.text, fontWeight: '700' }}>Reassign before deletion</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {Object.keys(categories).filter(value => value !== editing).map(value => (
+                      <Pressable key={value} onPress={() => setReassignTo(value)} style={{ backgroundColor: reassignTo === value ? '#2E92E4' : c.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+                        <Text style={{ color: reassignTo === value ? '#fff' : c.text }}>{value}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {subcategories.map(value => (
+                    <Text key={value} style={{ color: c.text, opacity: 0.65 }}>
+                      {value}: {money(subcategorySpending(data.items || [], editing, value))}
+                    </Text>
+                  ))}
+                </>
+              )}
+              <Pressable onPress={saveCategory} style={{ backgroundColor: '#2E92E4', borderRadius: 14, padding: 15 }}><Text style={{ color: '#fff', textAlign: 'center', fontWeight: '700' }}>Save category</Text></Pressable>
+              {editing && <Pressable onPress={() => deleteCategory(editing)} style={{ backgroundColor: c.soft, borderRadius: 14, padding: 15 }}><Text style={{ color: '#E5484D', textAlign: 'center', fontWeight: '700' }}>Delete category</Text></Pressable>}
+              <Pressable onPress={() => setEditing(null)} style={{ padding: 10 }}><Text style={{ color: c.text, textAlign: 'center' }}>Back</Text></Pressable>
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}

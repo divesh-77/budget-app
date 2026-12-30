@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { CATEGORIES as CATS, CATEGORY_ICONS as ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
+import { CATEGORIES as DEFAULT_CATS, CATEGORY_ICONS as DEFAULT_ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
 import { COLORS, THEMES } from './theme/theme';
 import { formatMoney, parseAmount, sumAmounts as sum } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
@@ -12,6 +12,7 @@ import { Grow, Slide, Tap } from './components/AnimatedUI';
 import { Profile } from './components/Profile';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
 import { TransactionDetails } from './components/TransactionDetails';
+import { CategoryManager } from './components/CategoryManager';
 import { duplicateTransaction, filterAndSortTransactions } from './utils/transactions';
 
 const GREEN = COLORS.green;
@@ -41,6 +42,8 @@ export default function Budget({ tab }) {
     search: '', category: 'All', type: 'All', startDate: '', endDate: '',
     minAmount: '', maxAmount: '', sort: 'newest',
   });
+  const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
+  const [subcategory, setSubcategory] = useState('');
 
   useEffect(() => {
     if (data) setTheme(data.dark);
@@ -48,6 +51,11 @@ export default function Budget({ tab }) {
 
   if (!data) return null;
 
+  const CATS = data.categories || DEFAULT_CATS;
+  const ICONS = Object.fromEntries(Object.entries(CATS).map(([name, value]) =>
+    [name, value.icon || DEFAULT_ICONS[name] || '🏷️']
+  ));
+  ICONS.Income = DEFAULT_ICONS.Income;
   const c = data.dark ? THEMES.dark : THEMES.light;
   const money = n => formatMoney(n);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
@@ -62,9 +70,11 @@ export default function Budget({ tab }) {
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
+    // eslint-disable-next-line react-hooks/purity
     setDue(new Date(Date.now() + 3600000));
     setEntryDate(new Date());
     setRepeat('monthly');
+    setSubcategory('');
     setForm({ kind, goal });
   };
   const openTransaction = transaction => setSelectedTransaction(transaction);
@@ -77,6 +87,7 @@ export default function Budget({ tab }) {
     setFav(false);
     setSplitCat(null);
     setSplitAmount('');
+    setSubcategory(transaction.subcategory || '');
     setForm({ kind: transaction.type, item: transaction });
   };
   const deleteTransaction = transaction => {
@@ -97,6 +108,20 @@ export default function Budget({ tab }) {
   const duplicateSelectedTransaction = transaction => {
     save({ items: [duplicateTransaction(transaction), ...data.items] });
     setSelectedTransaction(null);
+  };
+  const saveCategories = change => {
+    let items = data.items;
+    if (change.renamedCategory) {
+      items = items.map(item => item.category === change.renamedCategory.from
+        ? { ...item, category: change.renamedCategory.to }
+        : item);
+    }
+    if (change.deletedCategory) {
+      items = items.map(item => item.category === change.deletedCategory.from
+        ? { ...item, category: change.deletedCategory.to }
+        : item);
+    }
+    save({ categories: change.categories, items });
   };
   const confirmDelete = action =>
     Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
@@ -136,14 +161,14 @@ export default function Budget({ tab }) {
       const category = kind === 'income' ? 'Income' : match ? match.category : cat;
       save({
         items: data.items.map(item => item.id === form.item.id
-          ? { ...item, type: kind, category, amount: value, note: note.trim(), date: entryDate.toISOString() }
+          ? { ...item, type: kind, category, subcategory: subcategory || null, amount: value, note: note.trim(), date: entryDate.toISOString() }
           : item),
       });
     } else {
       // A matching rule wins over the picked category
       const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
       const category = kind === 'income' ? 'Income' : match ? match.category : cat;
-      const base = { type: kind, note: note.trim(), date: entryDate.toISOString() };
+      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString() };
       const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
       const added = [{ ...base, id, category, amount: value - part }];
@@ -226,7 +251,10 @@ export default function Budget({ tab }) {
   const biggest = Object.keys(CATS)
     .map(k => [k, sum(expenses.filter(i => i.category === k))])
     .sort((a, b) => b[1] - a[1])[0];
-  const over = Object.keys(CATS).filter(k => data.limits?.[k] && sum(expenses.filter(i => i.category === k)) > data.limits[k]);
+  const over = Object.keys(CATS).filter(k => {
+    const limit = CATS[k]?.budget || data.limits?.[k] || 0;
+    return limit && sum(expenses.filter(i => i.category === k)) > limit;
+  });
   const debtLeft = (data.debts || []).reduce((t, d) => t + d.total - d.paid, 0);
 
   // Score out of 100: saving (40), staying inside limits (30), debt (30)
@@ -389,7 +417,10 @@ export default function Budget({ tab }) {
 
           {tab === 'Budgets' && (
             <>
-              <View style={s.wrap}>{['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => setPage(p)))}</View>
+              <View style={s.wrap}>
+                {['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => setPage(p)))}
+                {chip('Categories', false, () => setCategoryManagerVisible(true))}
+              </View>
               {page === 'Insights' && (
                 income + spent === 0 ? (
                   <Text style={text}>Add some income and expenses this month to see your score.</Text>
@@ -435,9 +466,10 @@ export default function Budget({ tab }) {
               )}
               {page === 'Limits' && (
                 <>
-              {Object.entries(CATS).map(([k, color]) => {
+              {Object.entries(CATS).map(([k, category]) => {
                 const total = sum(expenses.filter(i => i.category === k));
-                const limit = data.limits?.[k] || 0;
+                const limit = category.budget || data.limits?.[k] || 0;
+                const color = category.color || '#94A3B8';
                 return (
                   <Tap key={k} style={card} onPress={() => open('limit', k)}>
                     {row(`${ICONS[k]}  ${k}`, limit ? `${money(total)} / ${money(limit)}` : 'Set limit')}
@@ -539,6 +571,18 @@ export default function Budget({ tab }) {
         </View>
       )}
 
+      <CategoryManager
+        visible={categoryManagerVisible}
+        data={{ ...data, categories: CATS }}
+        c={c}
+        money={money}
+        onClose={() => setCategoryManagerVisible(false)}
+        onSave={change => {
+          saveCategories(change);
+          setCategoryManagerVisible(false);
+        }}
+      />
+
       <TransactionDetails
         transaction={selectedTransaction}
         c={c}
@@ -563,6 +607,14 @@ export default function Budget({ tab }) {
               </View>
             )}
             {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
+            {form?.kind === 'expense' && (CATS[cat]?.subcategories || []).length > 0 && (
+              <>
+                <Text style={text}>Subcategory</Text>
+                <View style={s.wrap}>
+                  {CATS[cat].subcategories.map(value => chip(value, subcategory === value, () => setSubcategory(subcategory === value ? '' : value)))}
+                </View>
+              </>
+            )}
             {['goal', 'bill', 'debt'].includes(form?.kind) && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor="#888" />}
             {form?.kind === 'rule' ? (
               <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Word, e.g. uber" placeholderTextColor="#888" />

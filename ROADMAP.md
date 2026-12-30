@@ -5,7 +5,7 @@
 | 1 | User profile | features/profile | Complete |
 | 2 | Component refactoring | refactor/components | Complete |
 | 3 | Transaction management | features/edit-transactions | Complete |
-| 4 | Custom categories | features/categories | Not started |
+| 4 | Custom categories | features/categories | Complete |
 | 5 | Multiple wallets | features/wallets | Not started |
 | 6 | Premium dashboard | features/dashboard | Not started |
 | 7 | Recurring transactions | features/recurring | Not started |
