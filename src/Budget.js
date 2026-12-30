@@ -1,296 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Animated, Appearance, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import * as Notifications from 'expo-notifications';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as ImagePicker from 'expo-image-picker';
-import { File, Paths } from 'expo-file-system';
+import { CATEGORIES as CATS, CATEGORY_ICONS as ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
+import { COLORS, THEMES } from './theme/theme';
+import { formatMoney, parseAmount, sumAmounts as sum } from './utils/financial';
+import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
+import { cancelAllNotifications, cancelBillReminder, scheduleBillReminder } from './services/notifications';
+import { useBudgetData } from './hooks/useBudgetData';
+import { Grow, Slide, Tap } from './components/AnimatedUI';
+import { Profile } from './components/Profile';
+import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
 
-const CURRENCIES = {
-  INR: { symbol: '₹', label: 'Indian Rupee' },
-  USD: { symbol: '$', label: 'US Dollar' },
-  EUR: { symbol: '€', label: 'Euro' },
-  GBP: { symbol: '£', label: 'British Pound' },
-};
-const KEY = 'budget-data';
-const CATS = { Food: '#F59E0B', Transport: '#3B82F6', Bills: '#8B5CF6', Shopping: '#EC4899', Fun: '#14B8A6', Other: '#94A3B8' };
-const ICONS = { Food: '🍲', Transport: '🛺', Bills: '🧾', Shopping: '🛒', Fun: '🎲', Other: '🗂️', Income: '💵' };
-const NEEDS = ['Food', 'Transport', 'Bills'];
-const GREEN = '#2E92E4', RED = '#E5484D', BLUE = '#2E92E4';
-const THEMES = {
-  light: { bg: '#F1F3F6', card: '#FFFFFE', text: '#171A2B', soft: '#E3E7ED' },
-  dark: { bg: '#0F111A', card: '#1B1E2B', text: '#F1F2F8', soft: '#2B2F40' },
-};
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-});
-
-// repeat is 'once', 'monthly' or 'yearly'
-async function remind(name, date, repeat) {
-  const { granted } = await Notifications.requestPermissionsAsync();
-  if (!granted) return null;
-  const types = Notifications.SchedulableTriggerInputTypes;
-  const time = { hour: date.getHours(), minute: date.getMinutes() };
-  const trigger =
-    repeat === 'once'
-      ? { type: types.DATE, date }
-      : repeat === 'monthly'
-        ? { type: types.MONTHLY, day: date.getDate(), ...time }
-        : { type: types.YEARLY, month: date.getMonth(), day: date.getDate(), ...time };
-  return Notifications.scheduleNotificationAsync({ content: { title: 'Payment due', body: name }, trigger });
-}
-
-const moneyFor = (n, currency = 'INR') => {
-  const preference = CURRENCIES[currency] ? currency : 'INR';
-  const value = Math.round(n).toLocaleString(preference === 'INR' ? 'en-IN' : 'en-US');
-  return `${CURRENCIES[preference].symbol} ${value}`;
-};
-const sum = list => list.reduce((t, i) => t + i.amount, 0);
-
-function Tap({ onPress, onLongPress, style, children }) {
-  const [v] = useState(() => new Animated.Value(1));
-  const to = x => Animated.spring(v, { toValue: x, useNativeDriver: true }).start();
-  return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} onPressIn={() => to(0.95)} onPressOut={() => to(1)}>
-      <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>
-    </Pressable>
-  );
-}
-
-// Grows a bar to a new size. side = 'width' (percent) or 'height' (points)
-function Grow({ to, side, style }) {
-  const [v] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(v, { toValue: to, duration: 500, useNativeDriver: false }).start();
-  }, [to, v]);
-  const size = side === 'width' ? v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) : v;
-  return <Animated.View style={[style, { [side]: size }]} />;
-}
-
-function Slide({ children }) {
-  const [v] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: 250, useNativeDriver: true }).start();
-  }, [v]);
-  const x = v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
-  return <Animated.View style={{ gap: 12, opacity: v, transform: [{ translateX: x }] }}>{children}</Animated.View>;
-}
-
-const avatarColors = { Indigo: '#5856D6', Ocean: '#0067BB', Teal: '#00796B', Rose: '#B53160', Slate: '#526178' };
-
-function profileChange(draft, data) {
-  const age = draft.age.trim();
-  const payday = draft.payday.trim();
-  const budget = draft.budget.trim();
-  const income = draft.income.trim();
-  const savings = draft.savings.trim();
-  const salaryDate = draft.salaryDate.trim();
-  if (age && (!/^\d+$/.test(age) || +age < 1 || +age > 120))
-    throw new Error('Enter an age from 1 to 120 or leave it blank.');
-  if (payday && (!/^\d+$/.test(payday) || +payday < 1 || +payday > 31))
-    throw new Error('Payday must be a day from 1 to 31.');
-  if (budget && (!/^\d+(\.\d{1,2})?$/.test(budget) || +budget > Number.MAX_SAFE_INTEGER / 100))
-    throw new Error('Enter a positive budget or zero, with up to two decimal places.');
-  for (const [label, value] of [['Monthly income', income], ['Savings target', savings]]) {
-    if (value && (!/^\d+(\.\d{1,2})?$/.test(value) || +value > Number.MAX_SAFE_INTEGER / 100))
-      throw new Error(`Enter a positive ${label.toLowerCase()} or leave it blank, with up to two decimal places.`);
-  }
-  if (salaryDate && (!/^\d+$/.test(salaryDate) || +salaryDate < 1 || +salaryDate > 31))
-    throw new Error('Salary date must be a day from 1 to 31.');
-  const change = {
-    profile: {
-      name: draft.name.trim(), username: draft.username.trim().replace(/^@+/, '').trim(),
-      age, color: draft.color, pictureUri: draft.pictureUri || null,
-      occupation: draft.occupation.trim(), income: income ? Number(income) : null,
-      savings: savings ? Number(savings) : null, salaryDate: salaryDate ? Number(salaryDate) : null,
-      currency: CURRENCIES[draft.currency] ? draft.currency : 'INR',
-    },
-  };
-  if (budget !== String(data.budget || '')) change.budget = Number(budget);
-  if (payday !== String(data.payday || '')) change.payday = Number(payday);
-  return change;
-}
-
-function Profile({ data, c, onSave }) {
-  const [draft, setDraft] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const current = {
-    name: '', username: '', age: '', occupation: '', income: null, savings: null,
-    salaryDate: null, currency: 'INR', color: 'Indigo', pictureUri: null, ...data.profile,
-  };
-  const accent = data.dark ? '#72B9FF' : '#0066C9';
-  const close = () => { if (!busy) setDraft(null); };
-  const update = (key, value) => setDraft(old => ({ ...old, [key]: value }));
-  async function submit() {
-    if (busy) return;
-    try {
-      const change = profileChange(draft, data);
-      setBusy(true);
-      await onSave(change);
-      setDraft(null);
-    } catch (error) {
-      Alert.alert('Could not save profile', error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function avatar(person, size) {
-    const initials = (person.name.trim() || person.username.replace(/^@+/, '').trim())
-      .split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
-    return (
-      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
-        alignItems: 'center', justifyContent: 'center', backgroundColor: avatarColors[person.color] || avatarColors.Indigo }}>
-        {person.pictureUri ? (
-          <Image source={{ uri: person.pictureUri }} style={{ width: size, height: size }} resizeMode="cover" />
-        ) : initials ? (
-          <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: 'white', fontWeight: '600', fontSize: size * 0.39 }}>{initials}</Text>
-        ) : (
-          <View style={{ alignItems: 'center', gap: size * 0.04 }}>
-            <View style={{ width: size * 0.29, height: size * 0.29, borderRadius: size, backgroundColor: 'white' }} />
-            <View style={{ width: size * 0.56, height: size * 0.25, borderTopLeftRadius: size, borderTopRightRadius: size, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, backgroundColor: 'white' }} />
-          </View>
-        )}
-      </View>
-    );
-  }
-  async function choosePicture(camera) {
-    const permission = camera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission required', camera ? 'Allow camera access to take a photo.' : 'Allow photo library access to choose a picture.');
-      return;
-    }
-    const result = camera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82 });
-    if (result.canceled) return;
-    try {
-      const destination = new File(Paths.document, 'profile-avatar.jpg');
-      if (destination.exists) destination.delete();
-      await new File(result.assets[0].uri).copy(destination);
-      update('pictureUri', destination.uri);
-    } catch {
-      Alert.alert('Could not save picture', 'Choose the photo again or try a different image.');
-    }
-  }
-  function removePicture() {
-    if (draft.pictureUri) {
-      try {
-        const file = new File(draft.pictureUri);
-        if (file.exists) file.delete();
-      } catch {}
-    }
-    update('pictureUri', null);
-  }
-  function field(key, label, placeholder, keyboardType = 'default', maxLength = 40) {
-    return (
-      <View style={{ paddingVertical: 9 }}>
-        <Text style={{ color: c.text, fontSize: 14, fontWeight: '600' }}>{label}</Text>
-        <TextInput accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={c.text + '99'}
-          value={draft[key]} onChangeText={value => update(key, value)} editable={!busy}
-          autoCorrect={false} autoCapitalize={key === 'name' ? 'words' : 'none'}
-          keyboardType={keyboardType} maxLength={maxLength}
-          style={{ color: c.text, fontSize: 17, minHeight: 44, borderBottomWidth: 1, borderColor: c.soft }} />
-      </View>
-    );
-  }
-  return (
-    <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit profile"
-        onPress={() => setDraft({
-          ...current,
-          budget: String(data.budget || ''),
-          payday: String(data.payday || ''),
-          income: current.income == null ? '' : String(current.income),
-          savings: current.savings == null ? '' : String(current.savings),
-          salaryDate: current.salaryDate == null ? '' : String(current.salaryDate),
-        })}>
-        {avatar(current, 44)}
-      </Pressable>
-      {draft && (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-            <View style={[s.between, s.pad]}>
-              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={close}>
-                <Text style={{ color: accent, fontSize: 17 }}>Cancel</Text>
-              </Pressable>
-              <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>My profile</Text>
-              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={submit}>
-                <Text style={{ color: accent, fontSize: 17, fontWeight: '700' }}>{busy ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-            </View>
-            <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 64 }}>
-              <View style={{ alignItems: 'center', gap: 8 }}>
-                {avatar(draft, 88)}
-                <View style={[s.wrap, { justifyContent: 'center' }]}>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(false)} style={[s.chip, { backgroundColor: c.soft }]}>
-                    <Text style={{ color: c.text, fontWeight: '600' }}>Photo library</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(true)} style={[s.chip, { backgroundColor: c.soft }]}>
-                    <Text style={{ color: c.text, fontWeight: '600' }}>Camera</Text>
-                  </Pressable>
-                  {draft.pictureUri && (
-                    <Pressable accessibilityRole="button" disabled={busy} onPress={removePicture} style={[s.chip, { backgroundColor: c.soft }]}>
-                      <Text style={{ color: RED, fontWeight: '600' }}>Remove</Text>
-                    </Pressable>
-                  )}
-                </View>
-                <View style={[s.wrap, { justifyContent: 'center' }]}>
-                  {Object.entries(avatarColors).map(([name, color]) => (
-                    <Pressable key={name} accessibilityRole="button" accessibilityLabel={name + ' avatar'}
-                      accessibilityState={{ selected: draft.color === name }} disabled={busy}
-                      onPress={() => update('color', name)} style={{ padding: 6 }}>
-                      <View style={{ backgroundColor: color, width: 32, height: 32, borderRadius: 16, justifyContent: 'center' }}>
-                        <Text style={{ color: 'white', textAlign: 'center', fontSize: 18 }}>{draft.color === name ? '✓' : ''}</Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-              <View style={[s.card, { backgroundColor: c.card }]}>
-                {field('name', 'Display name', 'Your name')}
-                {field('username', 'Username', 'Your username', 'default', 24)}
-                {field('age', 'Age', 'Optional', 'number-pad', 3)}
-                {field('occupation', 'Occupation', 'Optional')}
-              </View>
-              <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>Monthly plan</Text>
-              <View style={[s.card, { backgroundColor: c.card }]}>
-                {field('budget', 'Monthly budget', 'No budget', 'decimal-pad', 16)}
-                {field('income', 'Monthly income estimate', 'Optional', 'decimal-pad', 16)}
-                {field('savings', 'Monthly savings target', 'Optional', 'decimal-pad', 16)}
-                {field('payday', 'Payday', 'Day of month (1–31)', 'number-pad', 2)}
-                {field('salaryDate', 'Salary date', 'Optional (1–31)', 'number-pad', 2)}
-              </View>
-              <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>Currency</Text>
-              <View style={[s.card, { backgroundColor: c.card }]}>
-                <View style={s.wrap}>
-                  {Object.entries(CURRENCIES).map(([code, item]) => (
-                    <Pressable key={code} accessibilityRole="button" accessibilityLabel={item.label}
-                      accessibilityState={{ selected: draft.currency === code }} disabled={busy}
-                      onPress={() => update('currency', code)}
-                      style={[s.chip, { backgroundColor: draft.currency === code ? BLUE : c.soft }]}>
-                      <Text style={{ color: draft.currency === code ? '#fff' : c.text, fontWeight: '700' }}>{code} · {item.symbol}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-              <Text style={{ color: c.text, opacity: 0.75, lineHeight: 20 }}>
-                Budget and payday update Home. Income estimates do not create transactions. Changing currency only changes display; existing amounts are not converted. Clear a field to remove it.
-              </Text>
-            </ScrollView>
-          </SafeAreaView>
-        </Modal>
-      )}
-    </>
-  );
-}
+const GREEN = COLORS.green;
+const RED = COLORS.red;
+const BLUE = COLORS.blue;
 
 export default function Budget({ tab }) {
-  const [data, setData] = useState(null);
+  const { data, save, persist, setTheme } = useBudgetData();
   const [form, setForm] = useState(null); // { kind, goal }
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
@@ -307,35 +34,19 @@ export default function Budget({ tab }) {
   const [cut, setCut] = useState('');
   const [extra, setExtra] = useState('');
 
-  // Reload each time this tab is opened, so all tabs show the same data
-  useFocusEffect(
-    useCallback(() => {
-      AsyncStorage.getItem(KEY)
-        .then(v => setData({ budget: 0, items: [], goals: [], dark: false, ...(v ? JSON.parse(v) : {}) }))
-        .catch(() => Alert.alert('Could not load your data', 'Close the app and open it again.'));
-    }, [])
-  );
-
-  // Makes the glass tab bar follow the app's light or dark mode
-  const darkMode = data?.dark;
   useEffect(() => {
-    if (data) Appearance.setColorScheme(darkMode ? 'dark' : 'light');
-  }, [darkMode, data]);
+    if (data) setTheme(data.dark);
+  }, [data, setTheme]);
 
   if (!data) return null;
 
   const c = data.dark ? THEMES.dark : THEMES.light;
-  const money = n => moneyFor(n, data.profile?.currency);
+  const money = n => formatMoney(n, data.profile?.currency);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
   const hour = new Date().getHours();
   const greeting = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (profileName ? `, ${profileName.split(/\s+/)[0]}` : '');
   const text = { color: c.text, fontSize: 16 };
   const card = [s.card, { backgroundColor: c.card }];
-  const save = change => {
-    const next = { ...data, ...change };
-    setData(next);
-    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => Alert.alert('Could not save'));
-  };
   const open = (kind, goal) => {
     setAmount('');
     setName('');
@@ -351,8 +62,9 @@ export default function Budget({ tab }) {
     Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
 
   const submit = async () => {
-    const value = Number(amount.replace(/,/g, ''));
+    const value = parseAmount(amount);
     if (form.kind !== 'rule' && !(value > 0)) return Alert.alert('Enter an amount above 0');
+    // eslint-disable-next-line react-hooks/purity
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
@@ -372,7 +84,7 @@ export default function Budget({ tab }) {
       const title = name.trim() || 'Bill';
       let notice = null;
       try {
-        notice = await remind(title, date, repeat);
+        notice = await scheduleBillReminder(title, date, repeat);
       } catch {}
       if (!notice) Alert.alert('Saved without a reminder', 'Notifications are not available or not allowed.');
       save({ bills: [...(data.bills || []), { id, name: title, amount: value, repeat, date: date.toISOString(), day: date.getDate(), month: repeat === 'yearly' ? date.getMonth() + 1 : null, notice }] });
@@ -398,20 +110,10 @@ export default function Budget({ tab }) {
   };
 
   const today = new Date();
-  const month = data.items.filter(i => {
-    const d = new Date(i.date);
-    return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
-  });
-  const expenses = month.filter(i => i.type === 'expense');
-  const spent = sum(expenses);
-  const income = sum(month.filter(i => i.type === 'income'));
+  const { expenses, spent, income } = getMonthSummary(data.items, today);
 
   // Last 7 days, for the chart
-  const days = [6, 5, 4, 3, 2, 1, 0].map(n => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - n);
-    const list = data.items.filter(i => new Date(i.date).toDateString() === d.toDateString());
-    return { label: d.getDate(), in: sum(list.filter(i => i.type === 'income')), out: sum(list.filter(i => i.type === 'expense')) };
-  });
+  const days = getLastSevenDays(data.items, today);
   const top = Math.max(1, ...days.map(d => Math.max(d.in, d.out)));
 
   const needs = sum(expenses.filter(i => NEEDS.includes(i.category)));
@@ -431,8 +133,7 @@ export default function Budget({ tab }) {
   };
 
   // Same type, category, amount and day, unless you already kept it
-  const key = i => [i.type, i.category, i.amount, new Date(i.date).toDateString()].join('|');
-  const duplicates = data.items.filter((i, n) => !i.checked && data.items.findIndex(x => key(x) === key(i)) < n);
+  const duplicates = getDuplicateTransactions(data.items);
 
   // Payday countdown (short months use their last day)
   const payDate = m => new Date(today.getFullYear(), m, Math.min(data.payday, new Date(today.getFullYear(), m + 1, 0).getDate()));
@@ -457,12 +158,12 @@ export default function Budget({ tab }) {
   };
   const removeBill = b =>
     confirmDelete(() => {
-      if (b.notice) Notifications.cancelScheduledNotificationAsync(b.notice).catch(() => {});
+      cancelBillReminder(b.notice);
       save({ bills: bills.filter(x => x.id !== b.id) });
     });
 
   // Analysis: compare months and average them
-  const num = t => Number(t.replace(/,/g, '')) || 0;
+  const num = t => parseAmount(t) || 0;
   const lastDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const lastSpent = sum(data.items.filter(i => i.type === 'expense' && new Date(i.date).getMonth() === lastDate.getMonth() && new Date(i.date).getFullYear() === lastDate.getFullYear()));
   const months = Math.max(1, new Set(data.items.map(i => new Date(i.date).toISOString().slice(0, 7))).size);
@@ -494,20 +195,21 @@ export default function Budget({ tab }) {
   const whatIf = net + (avgOut * Math.min(num(cut), 100)) / 100 + num(extra);
 
   const bar = (part, color) => (
-    <View style={[s.track, { backgroundColor: c.soft }]}>
-      <Grow side="width" to={Math.max(0, Math.min(part, 1))} style={{ height: 10, backgroundColor: color }} />
-    </View>
+    <ProgressBar progress={part} color={color} backgroundColor={c.soft} />
   );
   const row = (left, right, color) => (
-    <View style={s.between}>
-      <Text style={text}>{left}</Text>
-      <Text style={[text, color && { color }]}>{right}</Text>
-    </View>
+    <SummaryRow left={left} right={right} color={color} textStyle={text} />
   );
   const chip = (label, on, press) => (
-    <Tap key={label} onPress={press} style={[s.chip, { backgroundColor: on ? BLUE : c.soft }]}>
-      <Text style={[text, s.center, on && s.white]}>{label}</Text>
-    </Tap>
+    <SelectionChip
+      key={label}
+      label={label}
+      selected={on}
+      onPress={press}
+      selectedColor={BLUE}
+      inactiveColor={c.soft}
+      textStyle={text}
+    />
   );
 
   return (
@@ -515,11 +217,7 @@ export default function Budget({ tab }) {
       <View style={[s.between, s.pad]}>
         <Text style={[s.title, { color: c.text }]}>{tab}</Text>
         {tab === 'Home' && (
-          <Profile data={data} c={c} onSave={async change => {
-            const updated = { ...data, ...change };
-            await AsyncStorage.setItem(KEY, JSON.stringify(updated));
-            setData(updated);
-          }} />
+          <Profile data={data} c={c} onSave={persist} />
         )}
       </View>
 
@@ -727,7 +425,7 @@ export default function Budget({ tab }) {
               ))}
               {chip('+ New rule', true, () => open('rule'))}
               {chip('Reset all data', false, () => confirmDelete(() => {
-                Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+                cancelAllNotifications();
                 save({ profile: null, budget: 0, items: [], goals: [], limits: {}, favorites: [], rules: [], bills: [], debts: [], payday: 0 });
               }))}
             </>

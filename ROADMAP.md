@@ -3,7 +3,7 @@
 | Phase | Feature | Branch | Status |
 |---|---|---|---|
 | 1 | User profile | features/profile | Complete |
-| 2 | Component refactoring | refactor/components | Not started |
+| 2 | Component refactoring | refactor/components | Complete |
 | 3 | Transaction management | features/edit-transactions | Not started |
 | 4 | Custom categories | features/categories | Not started |
 | 5 | Multiple wallets | features/wallets | Not started |

@@ -1,0 +1,33 @@
+import { Text, View } from 'react-native';
+import { Grow, Tap } from './AnimatedUI';
+
+export function ProgressBar({ progress, color, backgroundColor, height = 10 }) {
+  return (
+    <View style={{ height, borderRadius: height / 2, overflow: 'hidden', backgroundColor }}>
+      <Grow
+        side="width"
+        to={Math.max(0, Math.min(progress, 1))}
+        style={{ height, backgroundColor: color }}
+      />
+    </View>
+  );
+}
+
+export function SummaryRow({ left, right, color, textStyle }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={textStyle}>{left}</Text>
+      <Text style={[textStyle, color && { color }]}>{right}</Text>
+    </View>
+  );
+}
+
+export function SelectionChip({ label, selected, onPress, selectedColor, inactiveColor, textStyle }) {
+  return (
+    <Tap
+      onPress={onPress}
+      style={{ borderRadius: 14, paddingVertical: 11, paddingHorizontal: 18, backgroundColor: selected ? selectedColor : inactiveColor }}>
+      <Text style={[textStyle, { textAlign: 'center' }, selected && { color: '#fff' }]}>{label}</Text>
+    </Tap>
+  );
+}
