@@ -6,208 +6,224 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CUR = 'Rs';
 const KEY = 'budget-data';
-const CATS = { Food: '🍔', Transport: '🚌', Bills: '💡', Shopping: '🛍️', Fun: '🎮', Other: '📦' };
+const CATS = { Food: '#F59E0B', Transport: '#3B82F6', Bills: '#8B5CF6', Shopping: '#EC4899', Fun: '#14B8A6', Other: '#94A3B8' };
+const NEEDS = ['Food', 'Transport', 'Bills'];
+const GREEN = '#22A06B', RED = '#E5484D', BLUE = '#4F6BED';
+const THEMES = {
+  light: { bg: '#F5F6FA', card: '#FFFFFF', text: '#171A2B', soft: '#E9EBF3' },
+  dark: { bg: '#0F111A', card: '#1B1E2B', text: '#F1F2F8', soft: '#2B2F40' },
+};
 const money = n => `${CUR} ${Math.round(n).toLocaleString()}`;
 const sum = list => list.reduce((t, i) => t + i.amount, 0);
 
-// Button that shrinks when pressed
 function Tap({ onPress, onLongPress, style, children }) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const to = v => Animated.spring(scale, { toValue: v, useNativeDriver: true }).start();
+  const v = useRef(new Animated.Value(1)).current;
+  const to = x => Animated.spring(v, { toValue: x, useNativeDriver: true }).start();
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} onPressIn={() => to(0.93)} onPressOut={() => to(1)}>
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    <Pressable onPress={onPress} onLongPress={onLongPress} onPressIn={() => to(0.95)} onPressOut={() => to(1)}>
+      <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>
     </Pressable>
   );
 }
 
-// Fades and slides its content into view
-function Enter({ delay = 0, children }) {
+// Grows a bar to a new size. side = 'width' (percent) or 'height' (points)
+function Grow({ to, side, style }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: 350, delay, useNativeDriver: true }).start();
+    Animated.timing(v, { toValue: to, duration: 500, useNativeDriver: false }).start();
+  }, [to]);
+  const size = side === 'width' ? v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) : v;
+  return <Animated.View style={[style, { [side]: size }]} />;
+}
+
+function Slide({ children }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 250, useNativeDriver: true }).start();
   }, []);
-  const y = v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: y }] }}>{children}</Animated.View>;
-}
-
-// Number that counts up or down
-function Count({ value, style }) {
-  const v = useRef(new Animated.Value(0)).current;
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    const id = v.addListener(e => setShown(e.value));
-    Animated.timing(v, { toValue: value, duration: 700, useNativeDriver: false }).start();
-    return () => v.removeListener(id);
-  }, [value]);
-  return <Text style={style}>{money(shown)}</Text>;
-}
-
-// Progress bar that grows
-function Bar({ part, color }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.spring(v, { toValue: Math.min(part, 1), useNativeDriver: false, bounciness: 8 }).start();
-  }, [part]);
-  const width = v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-  return (
-    <View style={s.track}>
-      <Animated.View style={{ height: 10, width, backgroundColor: color }} />
-    </View>
-  );
+  const x = v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
+  return <Animated.View style={{ gap: 12, opacity: v, transform: [{ translateX: x }] }}>{children}</Animated.View>;
 }
 
 export default function App() {
-  const [data, setData] = useState({ budget: 0, items: [] });
-  const [ready, setReady] = useState(false);
+  const [data, setData] = useState(null);
   const [tab, setTab] = useState('Home');
-  const [sheet, setSheet] = useState(null); // 'expense', 'income' or 'budget'
+  const [form, setForm] = useState(null); // { kind, goal }
   const [amount, setAmount] = useState('');
+  const [name, setName] = useState('');
   const [cat, setCat] = useState('Food');
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then(v => {
-        if (v) setData(JSON.parse(v));
-        setReady(true);
-      })
+      .then(v => setData({ budget: 0, items: [], goals: [], dark: false, ...(v ? JSON.parse(v) : {}) }))
       .catch(() => Alert.alert('Could not load your data', 'Close the app and open it again.'));
   }, []);
 
-  const save = next => {
+  if (!data) return null;
+
+  const c = data.dark ? THEMES.dark : THEMES.light;
+  const text = { color: c.text, fontSize: 16 };
+  const card = [s.card, { backgroundColor: c.card }];
+  const save = change => {
+    const next = { ...data, ...change };
     setData(next);
     AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => Alert.alert('Could not save'));
   };
-
-  const open = kind => {
+  const open = (kind, goal) => {
     setAmount('');
-    setSheet(kind);
+    setName('');
+    setForm({ kind, goal });
   };
+  const confirmDelete = action =>
+    Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
 
   const submit = () => {
     const value = Number(amount.replace(/,/g, ''));
     if (!(value > 0)) return Alert.alert('Enter an amount above 0');
-    if (sheet === 'budget') save({ ...data, budget: value });
-    else {
-      const category = sheet === 'income' ? 'Income' : cat;
-      const item = { id: Date.now().toString(), amount: value, type: sheet, category, date: new Date().toISOString() };
-      save({ ...data, items: [item, ...data.items] });
-    }
-    setSheet(null);
+    const id = Date.now().toString();
+    const { kind, goal } = form;
+    if (kind === 'budget') save({ budget: value });
+    else if (kind === 'goal') save({ goals: [...data.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] });
+    else if (kind === 'deposit') save({ goals: data.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) });
+    else save({ items: [{ id, amount: value, type: kind, category: kind === 'income' ? 'Income' : cat, date: new Date().toISOString() }, ...data.items] });
+    setForm(null);
   };
 
-  const remove = id =>
-    Alert.alert('Delete this entry?', '', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => save({ ...data, items: data.items.filter(i => i.id !== id) }) },
-    ]);
-
-  const now = new Date().toISOString();
-  const thisMonth = d => new Date(d).getMonth() === new Date(now).getMonth() && new Date(d).getFullYear() === new Date(now).getFullYear();
-  const month = data.items.filter(i => thisMonth(i.date));
+  const today = new Date();
+  const month = data.items.filter(i => {
+    const d = new Date(i.date);
+    return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+  });
   const expenses = month.filter(i => i.type === 'expense');
   const spent = sum(expenses);
   const income = sum(month.filter(i => i.type === 'income'));
-  const left = data.budget - spent;
 
-  if (!ready) return null;
+  // Last 7 days, for the chart
+  const days = [6, 5, 4, 3, 2, 1, 0].map(n => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - n);
+    const list = data.items.filter(i => new Date(i.date).toDateString() === d.toDateString());
+    return { label: d.getDate(), in: sum(list.filter(i => i.type === 'income')), out: sum(list.filter(i => i.type === 'expense')) };
+  });
+  const top = Math.max(1, ...days.map(d => Math.max(d.in, d.out)));
+
+  const needs = sum(expenses.filter(i => NEEDS.includes(i.category)));
+  const rule = [['Needs (50%)', needs, 0.5], ['Wants (30%)', spent - needs, 0.3], ['Savings (20%)', Math.max(0, income - spent), 0.2]];
+
+  const bar = (part, color) => (
+    <View style={[s.track, { backgroundColor: c.soft }]}>
+      <Grow side="width" to={Math.max(0, Math.min(part, 1))} style={{ height: 10, backgroundColor: color }} />
+    </View>
+  );
+  const row = (left, right, color) => (
+    <View style={s.between}>
+      <Text style={text}>{left}</Text>
+      <Text style={[text, color && { color }]}>{right}</Text>
+    </View>
+  );
+  const chip = (label, on, press) => (
+    <Tap key={label} onPress={press} style={[s.chip, { backgroundColor: on ? BLUE : c.soft }]}>
+      <Text style={[text, s.center, on && s.white]}>{label}</Text>
+    </Tap>
+  );
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView contentContainerStyle={s.body}>
-        <Enter key={tab}>
-          <Text style={s.title}>{tab === 'Home' ? 'My Budget' : 'Where it went'}</Text>
-        </Enter>
-
-        {tab === 'Home' ? (
-          <>
-            <Enter delay={80}>
-              <Tap style={s.hero} onPress={() => open('budget')}>
-                <Text style={s.white}>{data.budget ? 'Left this month' : 'Tap to set a monthly budget'}</Text>
-                <Count value={data.budget ? left : 0} style={s.big} />
-                <Bar part={data.budget ? spent / data.budget : 0} color={left < 0 ? '#FF9B8A' : '#B7F5D8'} />
-                <View style={s.between}>
-                  <Text style={s.white}>Spent {money(spent)}</Text>
-                  <Text style={s.white}>Income {money(income)}</Text>
-                </View>
-              </Tap>
-            </Enter>
-
-            {month.length === 0 && <Text style={s.text}>No entries yet. Tap + to add one.</Text>}
-            {month.map((i, n) => (
-              <Enter key={i.id} delay={Math.min(n, 8) * 60}>
-                <Tap style={s.card} onLongPress={() => remove(i.id)}>
-                  <View style={s.between}>
-                    <Text style={s.text}>{CATS[i.category] || '💰'}  {i.category}</Text>
-                    <Text style={[s.text, i.type === 'income' && s.plus]}>
-                      {i.type === 'income' ? '+' : '-'} {money(i.amount)}
-                    </Text>
-                  </View>
-                </Tap>
-              </Enter>
-            ))}
-            {month.length > 0 && <Text style={s.hint}>Press and hold an entry to delete it.</Text>}
-          </>
-        ) : (
-          Object.keys(CATS).map((c, n) => {
-            const total = sum(expenses.filter(i => i.category === c));
-            return (
-              <Enter key={c} delay={n * 70}>
-                <View style={s.card}>
-                  <View style={s.between}>
-                    <Text style={s.text}>{CATS[c]}  {c}</Text>
-                    <Count value={total} style={s.text} />
-                  </View>
-                  <Bar part={spent ? total / spent : 0} color="#5B4BDB" />
-                </View>
-              </Enter>
-            );
-          })
-        )}
-      </ScrollView>
-
-      <View style={s.nav}>
-        <Tap style={s.pill} onPress={() => setTab('Home')}>
-          <Text style={[s.text, tab === 'Home' && s.on]}>Home</Text>
-        </Tap>
-        <Tap style={s.add} onPress={() => open('expense')}>
-          <Text style={s.big}>+</Text>
-        </Tap>
-        <Tap style={s.pill} onPress={() => setTab('Stats')}>
-          <Text style={[s.text, tab === 'Stats' && s.on]}>Stats</Text>
-        </Tap>
+      <View style={[s.between, s.pad]}>
+        <Text style={[s.title, { color: c.text }]}>{tab}</Text>
+        {chip(data.dark ? '☀️ Light' : '🌙 Dark', false, () => save({ dark: !data.dark }))}
       </View>
 
-      <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
+      <ScrollView contentContainerStyle={s.pad}>
+        <Slide key={tab}>
+          {tab === 'Home' && (
+            <>
+              <Tap style={card} onPress={() => open('budget')}>
+                <Text style={text}>{data.budget ? 'Left this month' : 'Tap to set a monthly budget'}</Text>
+                <Text style={[s.title, { color: spent > data.budget && data.budget ? RED : GREEN }]}>{money(data.budget ? data.budget - spent : 0)}</Text>
+                {bar(data.budget ? spent / data.budget : 0, spent > data.budget ? RED : GREEN)}
+                {row('Income', money(income), GREEN)}
+                {row('Spent', money(spent), RED)}
+              </Tap>
+              <View style={s.wrap}>
+                {chip('+ Expense', true, () => open('expense'))}
+                {chip('+ Income', false, () => open('income'))}
+              </View>
+              {month.map(i => (
+                <Tap key={i.id} style={card} onLongPress={() => confirmDelete(() => save({ items: data.items.filter(x => x.id !== i.id) }))}>
+                  {row(i.category, `${i.type === 'income' ? '+' : '-'} ${money(i.amount)}`, i.type === 'income' ? GREEN : RED)}
+                </Tap>
+              ))}
+            </>
+          )}
+
+          {tab === 'Stats' && (
+            <>
+              <View style={card}>
+                <Text style={text}>Last 7 days</Text>
+                <View style={s.chart}>
+                  {days.map(d => (
+                    <View key={d.label} style={s.day}>
+                      <View style={s.pair}>
+                        <Grow side="height" to={(d.in / top) * 100} style={[s.column, { backgroundColor: GREEN }]} />
+                        <Grow side="height" to={(d.out / top) * 100} style={[s.column, { backgroundColor: RED }]} />
+                      </View>
+                      <Text style={{ color: c.text }}>{d.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              <View style={card}>
+                {Object.entries(CATS).map(([k, color]) => {
+                  const total = sum(expenses.filter(i => i.category === k));
+                  return (
+                    <View key={k} style={s.group}>
+                      {row(k, money(total))}
+                      {bar(spent ? total / spent : 0, color)}
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={card}>
+                <Text style={text}>50/30/20 plan</Text>
+                {rule.map(([label, value, share]) => (
+                  <View key={label} style={s.group}>
+                    {row(label, `${money(value)} / ${money(income * share)}`)}
+                    {bar(income ? value / (income * share) : 0, BLUE)}
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {tab === 'Goals' && (
+            <>
+              {chip('+ New goal', true, () => open('goal'))}
+              {data.goals.map(g => (
+                <Tap key={g.id} style={card} onPress={() => open('deposit', g.id)} onLongPress={() => confirmDelete(() => save({ goals: data.goals.filter(x => x.id !== g.id) }))}>
+                  {row(g.name, `${money(g.saved)} / ${money(g.target)}`)}
+                  {bar(g.saved / g.target, GREEN)}
+                </Tap>
+              ))}
+              <Text style={text}>Tap a goal to add money. Press and hold to delete.</Text>
+            </>
+          )}
+        </Slide>
+      </ScrollView>
+
+      <View style={[s.nav, { backgroundColor: c.card }]}>
+        {['Home', 'Stats', 'Goals'].map(t => chip(t, tab === t, () => setTab(t)))}
+      </View>
+
+      <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
         <KeyboardAvoidingView behavior="padding" style={s.shade}>
-          <View style={s.sheet}>
-            <Text style={s.heading}>{sheet === 'budget' ? 'Monthly budget' : 'New entry'}</Text>
-            {sheet !== 'budget' && (
-              <View style={s.wrap}>
-                {['expense', 'income'].map(t => (
-                  <Tap key={t} style={[s.pill, sheet === t && s.picked]} onPress={() => setSheet(t)}>
-                    <Text style={s.text}>{t === 'expense' ? 'Expense' : 'Income'}</Text>
-                  </Tap>
-                ))}
-              </View>
-            )}
-            {sheet === 'expense' && (
-              <View style={s.wrap}>
-                {Object.keys(CATS).map(c => (
-                  <Tap key={c} style={[s.pill, cat === c && s.picked]} onPress={() => setCat(c)}>
-                    <Text style={s.text}>{CATS[c]} {c}</Text>
-                  </Tap>
-                ))}
-              </View>
-            )}
-            <TextInput style={s.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor="#777" autoFocus />
-            <Tap style={s.button} onPress={submit}>
-              <Text style={s.white}>Save</Text>
-            </Tap>
-            <Tap style={s.pill} onPress={() => setSheet(null)}>
-              <Text style={s.text}>Cancel</Text>
-            </Tap>
+          <View style={[s.sheet, { backgroundColor: c.card }]}>
+            <Text style={[text, s.center]}>{{ budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
+            {form?.kind === 'expense' && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
+            {form?.kind === 'goal' && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Goal name" placeholderTextColor="#888" />}
+            <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor="#888" />
+            {chip('Save', true, submit)}
+            {chip('Cancel', false, () => setForm(null))}
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -216,27 +232,23 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F3FC' },
-  body: { padding: 20, gap: 12 },
-  title: { fontSize: 32, fontWeight: '800', color: '#1D1940' },
-  heading: { fontSize: 22, fontWeight: '700', color: '#1D1940' },
-  hero: { backgroundColor: '#5B4BDB', borderRadius: 24, padding: 22, gap: 12 },
-  big: { color: '#fff', fontSize: 36, fontWeight: '800' },
-  white: { color: '#fff', fontSize: 15, textAlign: 'center' },
-  text: { color: '#1D1940', fontSize: 16, textAlign: 'center' },
-  on: { color: '#5B4BDB', fontWeight: '800' },
-  plus: { color: '#137A4B' },
-  hint: { color: '#6B6890', textAlign: 'center' },
-  track: { height: 10, borderRadius: 5, backgroundColor: '#00000022', overflow: 'hidden' },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 16, gap: 10 },
-  between: { flexDirection: 'row', justifyContent: 'space-between' },
-  nav: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingTop: 8 },
-  add: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#5B4BDB', alignItems: 'center', justifyContent: 'center' },
-  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, gap: 12 },
+  screen: { flex: 1 },
+  pad: { paddingHorizontal: 20, paddingVertical: 8 },
+  title: { fontSize: 30, fontWeight: '800' },
+  card: { borderRadius: 20, padding: 18, gap: 10 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { backgroundColor: '#ECEAF8', borderRadius: 14, paddingVertical: 11, paddingHorizontal: 16 },
-  picked: { backgroundColor: '#C9C2FF' },
-  input: { backgroundColor: '#F4F3FC', color: '#1D1940', borderRadius: 14, padding: 16, fontSize: 24 },
-  button: { backgroundColor: '#5B4BDB', borderRadius: 14, padding: 16 },
+  chip: { borderRadius: 14, paddingVertical: 11, paddingHorizontal: 18 },
+  center: { textAlign: 'center' },
+  white: { color: '#fff' },
+  track: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  group: { gap: 6 },
+  chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  day: { alignItems: 'center', gap: 6 },
+  pair: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 100 },
+  column: { width: 10, borderRadius: 4 },
+  nav: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 10 },
+  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, gap: 12 },
+  input: { borderRadius: 14, padding: 16, fontSize: 20 },
 });
