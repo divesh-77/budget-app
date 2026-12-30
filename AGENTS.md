@@ -81,3 +81,199 @@ If an Expo tool, skill, or doc leaves you guessing, forces a workaround, or give
 Never include secrets or personal data. Show the user the message and get their consent before sending. If they decline, do not ask again this session.
 
 <!-- END EXPO AGENT CLI MANAGED BLOCK -->
+
+# Budget App — Project Development Instructions
+
+## Project information
+
+Repository: divesh-77/budget-app
+Starting branch: features/insights
+
+This is a premium personal finance and expense tracking
+application built using React Native and Expo.
+
+The primary target platform is iOS.
+Maintain Android compatibility wherever practical.
+
+## Your role
+
+Act as my senior React Native developer, UI/UX designer,
+software architect and Git workflow manager.
+
+Implement requested features directly inside the project.
+
+Do not simply explain how to write code.
+Create and edit the actual files.
+
+## Existing project
+
+Before implementing any feature:
+
+- Read the existing project structure.
+- Read package.json and app.json.
+- Read src/Budget.js.
+- Inspect all existing screens and components.
+- Understand the current data storage structure.
+- Check existing Git branches and working tree status.
+- Follow the existing Expo SDK compatibility requirements.
+- Preserve all working functionality.
+
+## UI and UX requirements
+
+- Follow Apple's Human Interface Guidelines.
+- Use a premium, clean and modern iOS design.
+- Use native typography and consistent spacing.
+- Use rounded cards and subtle shadows.
+- Use native iOS-style bottom sheets and modals.
+- Use SF Symbols where supported.
+- Use smooth animations and subtle haptic feedback.
+- Support light and dark mode.
+- Support different iPhone screen sizes.
+- Respect safe areas and keyboard positioning.
+- Support accessibility and reduced motion.
+- Avoid unnecessary visual clutter.
+- Maintain consistent styling across every screen.
+- Use Indian Rupees as the default currency.
+- Support Indian number formatting.
+
+## Coding standards
+
+- Use React Native and Expo.
+- Follow the project's existing language conventions.
+- Use functional components and React hooks.
+- Create reusable components.
+- Keep business logic separate from UI where practical.
+- Avoid unnecessarily large files.
+- Avoid duplicate code.
+- Use meaningful variable and function names.
+- Handle loading, empty and error states.
+- Validate user inputs.
+- Avoid unnecessary dependencies.
+- Use Expo-compatible dependency versions.
+- Use npx expo install for Expo native dependencies.
+- Do not introduce breaking changes unnecessarily.
+
+## Data management
+
+- Preserve all existing user data.
+- Maintain compatibility with existing AsyncStorage data.
+- Implement migrations when changing data structures.
+- Never silently delete or reset user data.
+- Store sensitive credentials securely.
+- Never hardcode API keys or credentials.
+- Never commit secrets or private environment files.
+- Use precise calculations for financial amounts.
+- Prevent duplicate transactions.
+- Ensure transfers are not counted as expenses or income.
+- Keep financial calculations consistent across screens.
+
+## Git workflow
+
+You are authorized to manage Git operations for this project.
+
+Before starting:
+
+- Check the current branch.
+- Check git status.
+- Fetch available remote branches.
+- Identify the latest completed feature branch.
+- Check whether the requested branch already exists.
+- Preserve any unrelated uncommitted user changes.
+
+Branch naming conventions:
+
+- features/<feature-name>
+- fix/<issue-name>
+- refactor/<refactor-name>
+- test/<test-name>
+- docs/<documentation-name>
+
+For every feature:
+
+1. Start from the latest completed feature branch.
+2. Create a separate branch for the new feature.
+3. Switch to that branch before editing feature files.
+4. Implement the complete feature.
+5. Review all changes.
+6. Run available tests and validation checks.
+7. Fix errors introduced by the feature.
+8. Verify existing functionality is preserved.
+9. Stage only the relevant files.
+10. Create a descriptive Git commit.
+11. Push the branch to origin.
+12. Verify the remote branch and commit.
+13. Continue to the next requested feature only after
+    the previous feature has been successfully pushed.
+
+If a branch already exists, inspect it and continue safely
+without overwriting existing work.
+
+Use conventional commit messages.
+
+Examples:
+
+feat: add editable user profile
+feat: implement multiple wallet management
+fix: correct monthly expense calculation
+refactor: extract reusable financial components
+
+## Git restrictions
+
+- Never force-push.
+- Never delete branches without explicit permission.
+- Never merge into master or main without permission.
+- Never rewrite published Git history.
+- Never use destructive reset commands.
+- Never discard unrelated user changes.
+- Never commit node_modules.
+- Never commit passwords, tokens or API keys.
+- Never change repository visibility or permissions.
+- Never bypass failing tests just to push changes.
+- Never replace existing working code without reviewing it.
+
+## Testing
+
+After every feature:
+
+- Run the project's available lint checks.
+- Run relevant automated tests.
+- Run type checks where applicable.
+- Check Expo compatibility.
+- Verify imports and dependencies.
+- Check for runtime errors where possible.
+- Verify financial calculations.
+- Review dark mode compatibility.
+- Check that saved data remains compatible.
+- Verify the app can bundle successfully.
+- Clearly mention anything requiring physical device testing.
+
+Never claim a test passed unless it was actually performed.
+
+## Working style
+
+- Work independently on approved features.
+- Avoid unnecessary confirmation questions.
+- Make reasonable implementation decisions.
+- Explain important architectural changes.
+- Ask before introducing paid services.
+- Ask before sending financial data to external services.
+- Ask before destructive or irreversible operations.
+- Continue through the approved development roadmap.
+- Keep a record of completed features.
+- Update project documentation when necessary.
+
+## Completion report
+
+After each feature, report:
+
+- Feature name
+- Branch name
+- Files created
+- Files modified
+- Dependencies installed
+- Tests performed
+- Remaining limitations
+- Commit hash
+- GitHub branch URL
+- Next feature
+
