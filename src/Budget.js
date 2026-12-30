@@ -11,6 +11,8 @@ import { useBudgetData } from './hooks/useBudgetData';
 import { Grow, Slide, Tap } from './components/AnimatedUI';
 import { Profile } from './components/Profile';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
+import { TransactionDetails } from './components/TransactionDetails';
+import { duplicateTransaction, filterAndSortTransactions } from './utils/transactions';
 
 const GREEN = COLORS.green;
 const RED = COLORS.red;
@@ -22,7 +24,6 @@ export default function Budget({ tab }) {
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
   const [cat, setCat] = useState('Food');
-  const [search, setSearch] = useState('');
   const [note, setNote] = useState('');
   const [splitCat, setSplitCat] = useState(null);
   const [splitAmount, setSplitAmount] = useState('');
@@ -33,6 +34,13 @@ export default function Budget({ tab }) {
   const [page, setPage] = useState('Limits');
   const [cut, setCut] = useState('');
   const [extra, setExtra] = useState('');
+  const [entryDate, setEntryDate] = useState(new Date());
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [deletedTransaction, setDeletedTransaction] = useState(null);
+  const [historyFilters, setHistoryFilters] = useState({
+    search: '', category: 'All', type: 'All', startDate: '', endDate: '',
+    minAmount: '', maxAmount: '', sort: 'newest',
+  });
 
   useEffect(() => {
     if (data) setTheme(data.dark);
@@ -55,8 +63,40 @@ export default function Budget({ tab }) {
     setSplitAmount('');
     setFav(false);
     setDue(new Date(Date.now() + 3600000));
+    setEntryDate(new Date());
     setRepeat('monthly');
     setForm({ kind, goal });
+  };
+  const openTransaction = transaction => setSelectedTransaction(transaction);
+  const editTransaction = transaction => {
+    setSelectedTransaction(null);
+    setAmount(String(transaction.amount));
+    setCat(transaction.category);
+    setNote(transaction.note || '');
+    setEntryDate(new Date(transaction.date));
+    setFav(false);
+    setSplitCat(null);
+    setSplitAmount('');
+    setForm({ kind: transaction.type, item: transaction });
+  };
+  const deleteTransaction = transaction => {
+    confirmDelete(() => {
+      const index = data.items.findIndex(item => item.id === transaction.id);
+      setDeletedTransaction({ item: transaction, index });
+      save({ items: data.items.filter(item => item.id !== transaction.id) });
+      setSelectedTransaction(null);
+    });
+  };
+  const undoDelete = () => {
+    if (!deletedTransaction) return;
+    const items = [...data.items];
+    items.splice(Math.max(0, deletedTransaction.index), 0, deletedTransaction.item);
+    save({ items });
+    setDeletedTransaction(null);
+  };
+  const duplicateSelectedTransaction = transaction => {
+    save({ items: [duplicateTransaction(transaction), ...data.items] });
+    setSelectedTransaction(null);
   };
   const confirmDelete = action =>
     Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
@@ -91,11 +131,19 @@ export default function Budget({ tab }) {
     } else if (kind === 'rule') {
       if (!name.trim()) return Alert.alert('Enter a word to match');
       save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
+    } else if (form.item) {
+      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
+      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      save({
+        items: data.items.map(item => item.id === form.item.id
+          ? { ...item, type: kind, category, amount: value, note: note.trim(), date: entryDate.toISOString() }
+          : item),
+      });
     } else {
       // A matching rule wins over the picked category
       const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
       const category = kind === 'income' ? 'Income' : match ? match.category : cat;
-      const base = { type: kind, note: note.trim(), date: new Date().toISOString() };
+      const base = { type: kind, note: note.trim(), date: entryDate.toISOString() };
       const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
       const added = [{ ...base, id, category, amount: value - part }];
@@ -120,7 +168,11 @@ export default function Budget({ tab }) {
   const rule = [['Needs (50%)', needs, 0.5], ['Wants (30%)', spent - needs, 0.3], ['Savings (20%)', Math.max(0, income - spent), 0.2]];
 
   const entry = i => (
-    <Tap key={i.id} style={[card, s.between]} onLongPress={() => confirmDelete(() => save({ items: data.items.filter(x => x.id !== i.id) }))}>
+    <Tap
+      key={i.id}
+      style={[card, s.between]}
+      onPress={() => openTransaction(i)}
+      onLongPress={() => deleteTransaction(i)}>
       <Text style={text}>{ICONS[i.category]}  {i.category}{'\n'}{new Date(i.date).toLocaleDateString()}</Text>
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
     </Tap>
@@ -211,6 +263,9 @@ export default function Budget({ tab }) {
       textStyle={text}
     />
   );
+  const updateHistoryFilter = (key, value) =>
+    setHistoryFilters(current => ({ ...current, [key]: value }));
+  const filteredTransactions = filterAndSortTransactions(data.items, historyFilters);
 
   return (
     <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
@@ -281,7 +336,41 @@ export default function Budget({ tab }) {
 
           {tab === 'History' && (
             <>
-              <TextInput style={[s.input, { backgroundColor: c.card, color: c.text }]} value={search} onChangeText={setSearch} placeholder="Search category" placeholderTextColor="#888" />
+              <TextInput
+                style={[s.input, { backgroundColor: c.card, color: c.text }]}
+                value={historyFilters.search}
+                onChangeText={value => updateHistoryFilter('search', value)}
+                placeholder="Search category or note"
+                placeholderTextColor="#888"
+              />
+              <View style={s.wrap}>
+                {['All', 'expense', 'income'].map(type =>
+                  chip(type === 'All' ? 'All types' : type === 'expense' ? 'Expenses' : 'Income', historyFilters.type === type, () => updateHistoryFilter('type', type))
+                )}
+              </View>
+              <View style={s.wrap}>
+                {['All', ...Object.keys(CATS)].map(category =>
+                  chip(category, historyFilters.category === category, () => updateHistoryFilter('category', category))
+                )}
+              </View>
+              <View style={card}>
+                <Text style={text}>Date range</Text>
+                <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={historyFilters.startDate} onChangeText={value => updateHistoryFilter('startDate', value)} placeholder="Start YYYY-MM-DD" placeholderTextColor="#888" />
+                <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={historyFilters.endDate} onChangeText={value => updateHistoryFilter('endDate', value)} placeholder="End YYYY-MM-DD" placeholderTextColor="#888" />
+                <Text style={text}>Amount range</Text>
+                <View style={s.wrap}>
+                  <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text, flex: 1 }]} value={historyFilters.minAmount} onChangeText={value => updateHistoryFilter('minAmount', value)} keyboardType="decimal-pad" placeholder="Minimum" placeholderTextColor="#888" />
+                  <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text, flex: 1 }]} value={historyFilters.maxAmount} onChangeText={value => updateHistoryFilter('maxAmount', value)} keyboardType="decimal-pad" placeholder="Maximum" placeholderTextColor="#888" />
+                </View>
+              </View>
+              <View style={s.wrap}>
+                {[
+                  ['newest', 'Newest'],
+                  ['oldest', 'Oldest'],
+                  ['highest', 'Highest amount'],
+                  ['lowest', 'Lowest amount'],
+                ].map(([sort, label]) => chip(label, historyFilters.sort === sort, () => updateHistoryFilter('sort', sort)))}
+              </View>
               {duplicates.map(i => (
                 <View key={'d' + i.id} style={card}>
                   {row(`Possible duplicate: ${i.category}`, money(i.amount), RED)}
@@ -291,7 +380,10 @@ export default function Budget({ tab }) {
                   </View>
                 </View>
               ))}
-              {data.items.filter(i => i.category.toLowerCase().includes(search.toLowerCase())).map(entry)}
+              {filteredTransactions.length === 0 && (
+                <View style={card}><Text style={text}>No transactions match these filters.</Text></View>
+              )}
+              {filteredTransactions.map(entry)}
             </>
           )}
 
@@ -433,6 +525,30 @@ export default function Budget({ tab }) {
         </Slide>
       </ScrollView>
 
+      {deletedTransaction && (
+        <View style={[s.undo, { backgroundColor: c.card }]}>
+          <Text style={text}>Transaction deleted</Text>
+          <SelectionChip
+            label="Undo"
+            selected
+            onPress={undoDelete}
+            selectedColor={BLUE}
+            inactiveColor={c.soft}
+            textStyle={text}
+          />
+        </View>
+      )}
+
+      <TransactionDetails
+        transaction={selectedTransaction}
+        c={c}
+        money={money}
+        onClose={() => setSelectedTransaction(null)}
+        onEdit={() => editTransaction(selectedTransaction)}
+        onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)}
+        onDelete={() => deleteTransaction(selectedTransaction)}
+      />
+
       {(tab === 'Home' || tab === 'History') && (
         <View style={s.fab}>{chip('+ Add', true, () => open('expense'))}</View>
       )}
@@ -456,6 +572,14 @@ export default function Budget({ tab }) {
             {(form?.kind === 'expense' || form?.kind === 'income') && (
               <>
                 <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor="#888" />
+                <Text style={text}>Date and time</Text>
+                <DateTimePicker
+                  value={entryDate}
+                  mode="datetime"
+                  display="spinner"
+                  themeVariant={data.dark ? 'dark' : 'light'}
+                  onChange={(event, date) => date && setEntryDate(date)}
+                />
                 {chip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
               </>
             )}
@@ -499,6 +623,7 @@ const s = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 100 },
   column: { width: 10, borderRadius: 4 },
   fab: { position: 'absolute', right: 20, bottom: 100 },
+  undo: { position: 'absolute', left: 20, right: 20, bottom: 100, borderRadius: 18, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' },
   scroll: { flexGrow: 0, maxHeight: '85%' },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, gap: 12 },
