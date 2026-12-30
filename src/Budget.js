@@ -67,6 +67,130 @@ function Slide({ children }) {
   return <Animated.View style={{ gap: 12, opacity: v, transform: [{ translateX: x }] }}>{children}</Animated.View>;
 }
 
+const avatarColors = { Indigo: '#5856D6', Ocean: '#0067BB', Teal: '#00796B', Rose: '#B53160', Slate: '#526178' };
+
+function profileChange(draft, data) {
+  const age = draft.age.trim();
+  const payday = draft.payday.trim();
+  const budget = draft.budget.trim();
+  if (age && (!/^\d+$/.test(age) || +age < 1 || +age > 120))
+    throw new Error('Enter an age from 1 to 120 or leave it blank.');
+  if (payday && (!/^\d+$/.test(payday) || +payday < 1 || +payday > 31))
+    throw new Error('Payday must be a day from 1 to 31.');
+  if (budget && (!/^\d+(\.\d{1,2})?$/.test(budget) || +budget > Number.MAX_SAFE_INTEGER / 100))
+    throw new Error('Enter a positive budget or zero, with up to two decimal places.');
+  const change = {
+    profile: {
+      name: draft.name.trim(), username: draft.username.trim().replace(/^@+/, '').trim(),
+      age, color: draft.color,
+    },
+  };
+  if (budget !== String(data.budget || '')) change.budget = Number(budget);
+  if (payday !== String(data.payday || '')) change.payday = Number(payday);
+  return change;
+}
+
+function Profile({ data, c, onSave }) {
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const current = { name: '', username: '', age: '', color: 'Indigo', ...data.profile };
+  const accent = data.dark ? '#72B9FF' : '#0066C9';
+  const close = () => { if (!busy) setDraft(null); };
+  const update = (key, value) => setDraft(old => ({ ...old, [key]: value }));
+  async function submit() {
+    if (busy) return;
+    try {
+      const change = profileChange(draft, data);
+      setBusy(true);
+      await onSave(change);
+      setDraft(null);
+    } catch (error) {
+      Alert.alert('Could not save profile', error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function avatar(person, size) {
+    const initials = (person.name.trim() || person.username.replace(/^@+/, '').trim())
+      .split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
+    return (
+      <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center',
+        justifyContent: 'center', backgroundColor: avatarColors[person.color] }}>
+        {initials ? <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: 'white', fontWeight: '600', fontSize: size * 0.39 }}>{initials}</Text>
+          : <View style={{ alignItems: 'center', gap: size * 0.04 }}>
+              <View style={{ width: size * 0.29, height: size * 0.29, borderRadius: size, backgroundColor: 'white' }} />
+              <View style={{ width: size * 0.56, height: size * 0.25, borderTopLeftRadius: size, borderTopRightRadius: size, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, backgroundColor: 'white' }} />
+            </View>}
+      </View>
+    );
+  }
+  function field(key, label, placeholder, keyboardType = 'default', maxLength = 40) {
+    return (
+      <View style={{ paddingVertical: 9 }}>
+        <Text style={{ color: c.text, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+        <TextInput accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={c.text + '99'}
+          value={draft[key]} onChangeText={value => update(key, value)} editable={!busy}
+          autoCorrect={false} autoCapitalize={key === 'name' ? 'words' : 'none'}
+          keyboardType={keyboardType} maxLength={maxLength}
+          style={{ color: c.text, fontSize: 17, minHeight: 44, borderBottomWidth: 1, borderColor: c.soft }} />
+      </View>
+    );
+  }
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit profile"
+        onPress={() => setDraft({ ...current, budget: String(data.budget || ''), payday: String(data.payday || '') })}>
+        {avatar(current, 44)}
+      </Pressable>
+      {draft && (
+        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+            <View style={[s.between, s.pad]}>
+              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={close}>
+                <Text style={{ color: accent, fontSize: 17 }}>Cancel</Text>
+              </Pressable>
+              <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>My profile</Text>
+              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={submit}>
+                <Text style={{ color: accent, fontSize: 17, fontWeight: '700' }}>{busy ? 'Saving…' : 'Save'}</Text>
+              </Pressable>
+            </View>
+            <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 64 }}>
+              <View style={{ alignItems: 'center', gap: 8 }}>
+                {avatar(draft, 88)}
+                <View style={[s.wrap, { justifyContent: 'center' }]}>
+                  {Object.entries(avatarColors).map(([name, color]) => (
+                    <Pressable key={name} accessibilityRole="button" accessibilityLabel={name + ' avatar'}
+                      accessibilityState={{ selected: draft.color === name }} disabled={busy}
+                      onPress={() => update('color', name)} style={{ padding: 6 }}>
+                      <View style={{ backgroundColor: color, width: 32, height: 32, borderRadius: 16, justifyContent: 'center' }}>
+                        <Text style={{ color: 'white', textAlign: 'center', fontSize: 18 }}>{draft.color === name ? '✓' : ''}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+              <View style={[s.card, { backgroundColor: c.card }]}>
+                {field('name', 'Display name', 'Your name')}
+                {field('username', 'Username', 'Your username', 'default', 24)}
+                {field('age', 'Age', 'Optional', 'number-pad', 3)}
+              </View>
+              <Text style={{ color: c.text, fontSize: 20, fontWeight: '700' }}>Monthly plan</Text>
+              <View style={[s.card, { backgroundColor: c.card }]}>
+                {field('budget', 'Monthly budget (' + CUR + ')', 'No budget', 'decimal-pad', 16)}
+                {field('payday', 'Payday', 'Day of month (1–31)', 'number-pad', 2)}
+              </View>
+              <Text style={{ color: c.text, opacity: 0.75, lineHeight: 20 }}>
+                Budget and payday also update Home. Clear either field to remove it. Your profile is saved on this device.
+              </Text>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export default function Budget({ tab }) {
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null); // { kind, goal }
@@ -286,7 +410,14 @@ export default function Budget({ tab }) {
     <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
       <View style={[s.between, s.pad]}>
         <Text style={[s.title, { color: c.text }]}>{tab}</Text>
-              </View>
+        {tab === 'Home' && (
+          <Profile data={data} c={c} onSave={async change => {
+            const updated = { ...data, ...change };
+            await AsyncStorage.setItem(KEY, JSON.stringify(updated));
+            setData(updated);
+          }} />
+        )}
+      </View>
 
       <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
         <Slide key={tab}>
@@ -492,7 +623,7 @@ export default function Budget({ tab }) {
               {chip('+ New rule', true, () => open('rule'))}
               {chip('Reset all data', false, () => confirmDelete(() => {
                 Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
-                save({ budget: 0, items: [], goals: [], limits: {}, favorites: [], rules: [], bills: [], debts: [], payday: 0 });
+                save({ profile: null, budget: 0, items: [], goals: [], limits: {}, favorites: [], rules: [], bills: [], debts: [], payday: 0 });
               }))}
             </>
           )}
