@@ -81,6 +81,9 @@ export default function Budget({ tab }) {
   const [due, setDue] = useState(new Date());
   const [repeat, setRepeat] = useState('monthly');
   const [view, setView] = useState('Goals');
+  const [page, setPage] = useState('Limits');
+  const [cut, setCut] = useState('');
+  const [extra, setExtra] = useState('');
 
   // Reload each time this tab is opened, so all tabs show the same data
   useFocusEffect(
@@ -230,6 +233,38 @@ export default function Budget({ tab }) {
       save({ bills: bills.filter(x => x.id !== b.id) });
     });
 
+  // Analysis: compare months and average them
+  const num = t => Number(t.replace(/,/g, '')) || 0;
+  const lastDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const lastSpent = sum(data.items.filter(i => i.type === 'expense' && new Date(i.date).getMonth() === lastDate.getMonth() && new Date(i.date).getFullYear() === lastDate.getFullYear()));
+  const months = Math.max(1, new Set(data.items.map(i => new Date(i.date).toISOString().slice(0, 7))).size);
+  const avgIn = sum(data.items.filter(i => i.type === 'income')) / months;
+  const avgOut = sum(data.items.filter(i => i.type === 'expense')) / months;
+  const net = avgIn - avgOut;
+  const balance = net * months;
+  const biggest = Object.keys(CATS)
+    .map(k => [k, sum(expenses.filter(i => i.category === k))])
+    .sort((a, b) => b[1] - a[1])[0];
+  const over = Object.keys(CATS).filter(k => data.limits?.[k] && sum(expenses.filter(i => i.category === k)) > data.limits[k]);
+  const debtLeft = (data.debts || []).reduce((t, d) => t + d.total - d.paid, 0);
+
+  // Score out of 100: saving (40), staying inside limits (30), debt (30)
+  const rate = income ? Math.max(0, (income - spent) / income) : 0;
+  const score = Math.round(
+    Math.min(rate / 0.2, 1) * 40 + Math.max(0, 30 - over.length * 10) + (debtLeft ? Math.max(0, 30 - (debtLeft / Math.max(avgIn, 1)) * 5) : 30)
+  );
+
+  const tips = [
+    biggest[1] > 0 && `${biggest[0]} is your biggest cost this month (${money(biggest[1])}).`,
+    income > 0 && `You are keeping ${Math.round(rate * 100)}% of this month's income. A common target is 20%.`,
+    over.length > 0 && `Over limit: ${over.join(', ')}.`,
+    lastSpent > 0 && `Spending so far is ${Math.round((spent / lastSpent) * 100)}% of last month's total.`,
+    debtLeft > 0 && `You still owe ${money(debtLeft)}.`,
+  ].filter(Boolean);
+
+  // What-if: spend less and/or earn more each month
+  const whatIf = net + (avgOut * Math.min(num(cut), 100)) / 100 + num(extra);
+
   const bar = (part, color) => (
     <View style={[s.track, { backgroundColor: c.soft }]}>
       <Grow side="width" to={Math.max(0, Math.min(part, 1))} style={{ height: 10, backgroundColor: color }} />
@@ -328,6 +363,52 @@ export default function Budget({ tab }) {
 
           {tab === 'Budgets' && (
             <>
+              <View style={s.wrap}>{['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => setPage(p)))}</View>
+              {page === 'Insights' && (
+                income + spent === 0 ? (
+                  <Text style={text}>Add some income and expenses this month to see your score.</Text>
+                ) : (
+                  <>
+                    <View style={card}>
+                      {row('Financial score', `${score} / 100`)}
+                      {bar(score / 100, score < 50 ? RED : GREEN)}
+                    </View>
+                    <View style={card}>
+                      {row('This month', money(spent))}
+                      {row('Last month', money(lastSpent))}
+                      {row('Average per day', money(spent / today.getDate()))}
+                    </View>
+                    {tips.map(t => (
+                      <View key={t} style={card}>
+                        <Text style={text}>💡 {t}</Text>
+                      </View>
+                    ))}
+                  </>
+                )
+              )}
+              {page === 'Forecast' && (
+                <>
+                  <View style={card}>
+                    {row('Balance now', money(balance))}
+                    {[3, 6, 12].map(m => <View key={m}>{row(`In ${m} months`, money(balance + net * m), balance + net * m < 0 ? RED : GREEN)}</View>)}
+                    <Text style={text}>Estimate based on your monthly average. It gets better with more history.</Text>
+                  </View>
+                  <View style={card}>
+                    <Text style={text}>What if I…</Text>
+                    <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={cut} onChangeText={setCut} keyboardType="number-pad" placeholder="Spend less by (%)" placeholderTextColor="#888" />
+                    <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={extra} onChangeText={setExtra} keyboardType="number-pad" placeholder="Earn extra per month" placeholderTextColor="#888" />
+                    {row('Saved per month', money(whatIf), whatIf < 0 ? RED : GREEN)}
+                    {row('In 12 months', money(balance + whatIf * 12))}
+                    {data.goals.map(g => (
+                      <View key={g.id}>
+                        {row(g.name, g.saved >= g.target ? 'Reached' : whatIf > 0 ? `${Math.ceil((g.target - g.saved) / whatIf)} months` : 'Not on track')}
+                      </View>
+                    ))}
+                  </View>
+                </>
+              )}
+              {page === 'Limits' && (
+                <>
               {Object.entries(CATS).map(([k, color]) => {
                 const total = sum(expenses.filter(i => i.category === k));
                 const limit = data.limits?.[k] || 0;
@@ -347,6 +428,8 @@ export default function Budget({ tab }) {
                   </View>
                 ))}
               </View>
+                </>
+              )}
             </>
           )}
 
