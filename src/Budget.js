@@ -53,6 +53,10 @@ export default function Budget({ tab }) {
   const [name, setName] = useState('');
   const [cat, setCat] = useState('Food');
   const [search, setSearch] = useState('');
+  const [note, setNote] = useState('');
+  const [splitCat, setSplitCat] = useState(null);
+  const [splitAmount, setSplitAmount] = useState('');
+  const [fav, setFav] = useState(false);
 
   // Reload each time this tab is opened, so all tabs show the same data
   useFocusEffect(
@@ -81,6 +85,10 @@ export default function Budget({ tab }) {
   const open = (kind, goal) => {
     setAmount('');
     setName('');
+    setNote('');
+    setSplitCat(null);
+    setSplitAmount('');
+    setFav(false);
     setForm({ kind, goal });
   };
   const confirmDelete = action =>
@@ -88,14 +96,31 @@ export default function Budget({ tab }) {
 
   const submit = () => {
     const value = Number(amount.replace(/,/g, ''));
-    if (!(value > 0)) return Alert.alert('Enter an amount above 0');
+    if (form.kind !== 'rule' && !(value > 0)) return Alert.alert('Enter an amount above 0');
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
     else if (kind === 'limit') save({ limits: { ...data.limits, [goal]: value } });
     else if (kind === 'goal') save({ goals: [...data.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] });
     else if (kind === 'deposit') save({ goals: data.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) });
-    else save({ items: [{ id, amount: value, type: kind, category: kind === 'income' ? 'Income' : cat, date: new Date().toISOString() }, ...data.items] });
+    else if (kind === 'rule') {
+      if (!name.trim()) return Alert.alert('Enter a word to match');
+      save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
+    } else {
+      // A matching rule wins over the picked category
+      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
+      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      const base = { type: kind, note: note.trim(), date: new Date().toISOString() };
+      const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
+      if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
+      const added = [{ ...base, id, category, amount: value - part }];
+      if (part) added.push({ ...base, id: id + 's', category: splitCat, amount: part });
+      const favorites = data.favorites || [];
+      save({
+        items: [...added, ...data.items],
+        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim() }] : favorites,
+      });
+    }
     setForm(null);
   };
 
@@ -125,6 +150,15 @@ export default function Budget({ tab }) {
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
     </Tap>
   );
+
+  const logFavorite = f => {
+    const item = { ...f, id: Date.now().toString(), date: new Date().toISOString() };
+    save({ items: [item, ...data.items] });
+  };
+
+  // Same type, category, amount and day, unless you already kept it
+  const key = i => [i.type, i.category, i.amount, new Date(i.date).toDateString()].join('|');
+  const duplicates = data.items.filter((i, n) => !i.checked && data.items.findIndex(x => key(x) === key(i)) < n);
 
   const bar = (part, color) => (
     <View style={[s.track, { backgroundColor: c.soft }]}>
@@ -164,6 +198,18 @@ export default function Budget({ tab }) {
                 {chip('+ Expense', true, () => open('expense'))}
                 {chip('+ Income', false, () => open('income'))}
               </View>
+              {(data.favorites || []).length > 0 && (
+                <>
+                  <Text style={text}>Favorites (tap to log, hold to remove)</Text>
+                  <View style={s.wrap}>
+                    {data.favorites.map(f => (
+                      <Tap key={f.id} style={[s.chip, { backgroundColor: c.card }]} onPress={() => logFavorite(f)} onLongPress={() => confirmDelete(() => save({ favorites: data.favorites.filter(x => x.id !== f.id) }))}>
+                        <Text style={text}>{ICONS[f.category]} {f.note || f.category} {money(f.amount)}</Text>
+                      </Tap>
+                    ))}
+                  </View>
+                </>
+              )}
               <Text style={text}>Recent</Text>
               {data.items.slice(0, 3).map(entry)}
               <View style={card}>
@@ -186,6 +232,15 @@ export default function Budget({ tab }) {
           {tab === 'History' && (
             <>
               <TextInput style={[s.input, { backgroundColor: c.card, color: c.text }]} value={search} onChangeText={setSearch} placeholder="Search category" placeholderTextColor="#888" />
+              {duplicates.map(i => (
+                <View key={'d' + i.id} style={card}>
+                  {row(`Possible duplicate: ${i.category}`, money(i.amount), RED)}
+                  <View style={s.wrap}>
+                    {chip('Keep both', false, () => save({ items: data.items.map(x => (x.id === i.id ? { ...x, checked: true } : x)) }))}
+                    {chip('Delete copy', true, () => save({ items: data.items.filter(x => x.id !== i.id) }))}
+                  </View>
+                </View>
+              ))}
               {data.items.filter(i => i.category.toLowerCase().includes(search.toLowerCase())).map(entry)}
             </>
           )}
@@ -229,7 +284,14 @@ export default function Budget({ tab }) {
           {tab === 'Settings' && (
             <>
               {chip(data.dark ? '☀️ Switch to light mode' : '🌙 Switch to dark mode', false, () => save({ dark: !data.dark }))}
-              {chip('Reset all data', false, () => confirmDelete(() => save({ budget: 0, items: [], goals: [], limits: {} })))}
+              <Text style={text}>Category rules (hold to delete)</Text>
+              {(data.rules || []).map(r => (
+                <Tap key={r.id} style={card} onLongPress={() => confirmDelete(() => save({ rules: data.rules.filter(x => x.id !== r.id) }))}>
+                  {row(`Note has "${r.word}"`, r.category)}
+                </Tap>
+              ))}
+              {chip('+ New rule', true, () => open('rule'))}
+              {chip('Reset all data', false, () => confirmDelete(() => save({ budget: 0, items: [], goals: [], limits: {}, favorites: [], rules: [] })))}
             </>
           )}
         </Slide>
@@ -241,19 +303,36 @@ export default function Budget({ tab }) {
 
       <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
         <KeyboardAvoidingView behavior="padding" style={s.shade}>
-          <View style={[s.sheet, { backgroundColor: c.card }]}>
-            <Text style={[text, s.center]}>{{ limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
+          <ScrollView style={s.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.sheet, { backgroundColor: c.card }]}>
+            <Text style={[text, s.center]}>{{ rule: 'New rule', limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
             {(form?.kind === 'expense' || form?.kind === 'income') && (
               <View style={s.wrap}>
                 {['expense', 'income'].map(k => chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () => setForm({ kind: k })))}
               </View>
             )}
-            {form?.kind === 'expense' && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
+            {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
             {form?.kind === 'goal' && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Goal name" placeholderTextColor="#888" />}
+            {form?.kind === 'rule' ? (
+              <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={name} onChangeText={setName} placeholder="Word, e.g. uber" placeholderTextColor="#888" />
+            ) : (
             <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor="#888" />
+            )}
+            {(form?.kind === 'expense' || form?.kind === 'income') && (
+              <>
+                <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={note} onChangeText={setNote} placeholder="Note (optional)" placeholderTextColor="#888" />
+                {chip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
+              </>
+            )}
+            {form?.kind === 'expense' && (
+              <>
+                <Text style={text}>Split part into (optional)</Text>
+                <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, splitCat === k, () => setSplitCat(splitCat === k ? null : k)))}</View>
+                {splitCat && <TextInput style={[s.input, { backgroundColor: c.soft, color: c.text }]} value={splitAmount} onChangeText={setSplitAmount} keyboardType="decimal-pad" placeholder={`Amount for ${splitCat}`} placeholderTextColor="#888" />}
+              </>
+            )}
             {chip('Save', true, submit)}
             {chip('Cancel', false, () => setForm(null))}
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
@@ -278,6 +357,7 @@ const s = StyleSheet.create({
   column: { width: 10, borderRadius: 4 },
   fab: { position: 'absolute', right: 20, bottom: 100 },
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' },
+  scroll: { flexGrow: 0, maxHeight: '85%' },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, gap: 12 },
   input: { borderRadius: 14, padding: 16, fontSize: 20 },
 });
