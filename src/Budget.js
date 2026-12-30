@@ -8,7 +8,8 @@ import { formatMoney, parseAmount, sumAmounts as sum } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
 import { cancelAllNotifications, cancelBillReminder, scheduleBillReminder } from './services/notifications';
 import { useBudgetData } from './hooks/useBudgetData';
-import { Grow, Slide, Tap } from './components/AnimatedUI';
+import { Grow, MotionPressable, Slide, Tap } from './components/AnimatedUI';
+import { MotionProvider } from './components/MotionPreferences';
 import { Profile } from './components/Profile';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
 import { TransactionDetails } from './components/TransactionDetails';
@@ -296,6 +297,7 @@ export default function Budget({ tab }) {
   const filteredTransactions = filterAndSortTransactions(data.items, historyFilters);
 
   return (
+    <MotionProvider>
     <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
       <View style={[s.between, s.pad]}>
         <Text style={[s.title, { color: c.text }]}>{tab}</Text>
@@ -655,6 +657,7 @@ export default function Budget({ tab }) {
         </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
+    </MotionProvider>
   );
 }
 

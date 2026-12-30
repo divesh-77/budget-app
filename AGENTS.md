@@ -150,7 +150,7 @@ Before implementing any feature:
 - Validate user inputs.
 - Avoid unnecessary dependencies.
 - Use Expo-compatible dependency versions.
-- Use npx expo install for Expo native dependencies.
+- Use npx @expo/agent-cli install for Expo native dependencies.
 - Do not introduce breaking changes unnecessarily.
 
 ## Data management

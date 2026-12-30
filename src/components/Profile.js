@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import { AVATAR_COLORS, CURRENCY } from '../constants/budget';
 import { buildProfileChange } from '../utils/profile';
 import { COLORS } from '../theme/theme';
+import { MotionPressable } from './AnimatedUI';
 
 export function Profile({ data, c, onSave }) {
   const [draft, setDraft] = useState(null);
@@ -114,7 +115,7 @@ export function Profile({ data, c, onSave }) {
 
   return (
     <>
-      <Pressable
+      <MotionPressable
         accessibilityRole="button"
         accessibilityLabel="Edit profile"
         onPress={() => setDraft({
@@ -126,18 +127,18 @@ export function Profile({ data, c, onSave }) {
           salaryDate: current.salaryDate == null ? '' : String(current.salaryDate),
         })}>
         {avatar(current, 44)}
-      </Pressable>
+      </MotionPressable>
       {draft && (
         <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
           <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
             <View style={[profileStyles.row, profileStyles.padding]}>
-              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={close}>
+              <MotionPressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={close}>
                 <Text style={{ color: accent, fontSize: 17 }}>Cancel</Text>
-              </Pressable>
+              </MotionPressable>
               <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>My profile</Text>
-              <Pressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={submit}>
+              <MotionPressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={submit}>
                 <Text style={{ color: accent, fontSize: 17, fontWeight: '700' }}>{busy ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
+              </MotionPressable>
             </View>
             <ScrollView
               automaticallyAdjustKeyboardInsets
@@ -146,21 +147,21 @@ export function Profile({ data, c, onSave }) {
               <View style={{ alignItems: 'center', gap: 8 }}>
                 {avatar(draft, 88)}
                 <View style={[profileStyles.wrap, { justifyContent: 'center' }]}>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(false)} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
+                  <MotionPressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(false)} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
                     <Text style={{ color: c.text, fontWeight: '600' }}>Photo library</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(true)} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
+                  </MotionPressable>
+                  <MotionPressable accessibilityRole="button" disabled={busy} onPress={() => choosePicture(true)} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
                     <Text style={{ color: c.text, fontWeight: '600' }}>Camera</Text>
-                  </Pressable>
+                  </MotionPressable>
                   {draft.pictureUri && (
-                    <Pressable accessibilityRole="button" disabled={busy} onPress={removePicture} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
+                    <MotionPressable accessibilityRole="button" disabled={busy} onPress={removePicture} style={[profileStyles.chip, { backgroundColor: c.soft }]}>
                       <Text style={{ color: COLORS.red, fontWeight: '600' }}>Remove</Text>
-                    </Pressable>
+                    </MotionPressable>
                   )}
                 </View>
                 <View style={[profileStyles.wrap, { justifyContent: 'center' }]}>
                   {Object.entries(AVATAR_COLORS).map(([name, color]) => (
-                    <Pressable
+                    <MotionPressable
                       key={name}
                       accessibilityRole="button"
                       accessibilityLabel={name + ' avatar'}
@@ -171,7 +172,7 @@ export function Profile({ data, c, onSave }) {
                       <View style={{ backgroundColor: color, width: 32, height: 32, borderRadius: 16, justifyContent: 'center' }}>
                         <Text style={{ color: 'white', textAlign: 'center', fontSize: 18 }}>{draft.color === name ? '✓' : ''}</Text>
                       </View>
-                    </Pressable>
+                    </MotionPressable>
                   ))}
                 </View>
               </View>
