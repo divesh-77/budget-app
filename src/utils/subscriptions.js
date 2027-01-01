@@ -1,3 +1,4 @@
+import { localClock, monthAfter } from './colombo.js';
 export function toLkrAmount(amount, currency = 'LKR', rates = { LKR: 1 }) {
   const rate = currency === 'LKR' ? 1 : Number(rates[currency]);
   const value = Number(amount);
@@ -47,23 +48,16 @@ export function getSubscriptionProjections(subscriptions = [], rates = { LKR: 1 
   };
 }
 
-export function advanceBillingDate(dateIso, cycle, customDays = 30) {
+export function advanceBillingDate(dateIso, cycle, customDays = 30, billingDay) {
   const d = new Date(dateIso);
   if (!Number.isFinite(d.getTime())) throw new RangeError('A valid billing date is required.');
-  if (cycle === 'weekly') d.setDate(d.getDate() + 7);
-  else if (cycle === 'quarterly') advanceMonths(d, 3);
-  else if (cycle === 'yearly') advanceMonths(d, 12);
-  else if (cycle === 'custom') d.setDate(d.getDate() + Math.max(1, Number(customDays || 30)));
-  else advanceMonths(d, 1);
-  return d.toISOString();
-}
-
-function advanceMonths(date, months) {
-  const day = date.getDate();
-  date.setDate(1);
-  date.setMonth(date.getMonth() + months);
-  const finalDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  date.setDate(Math.min(day, finalDay));
+  if (cycle === 'weekly' || cycle === 'custom') {
+    const days = cycle === 'weekly' ? 7 : Number(customDays);
+    if (!Number.isSafeInteger(days) || days < 1) throw new RangeError('Enter a positive billing interval.');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString();
+  }
+  return monthAfter(dateIso, cycle === 'quarterly' ? 3 : cycle === 'yearly' ? 12 : 1, billingDay);
 }
 
 export function generateDueSubscriptionTransactions(
@@ -80,7 +74,8 @@ export function generateDueSubscriptionTransactions(
   const updatedSubscriptions = subscriptions.map(sub => {
     if (sub.status !== 'active' || !sub.nextBillingDate) return sub;
     let nextDate = new Date(sub.nextBillingDate);
-    let currentSub = { ...sub };
+    const billingDay = sub.billingDay || localClock(nextDate).getUTCDate();
+    let currentSub = { ...sub, billingDay };
 
     while (nextDate <= now) {
       const cycleKey = `${sub.id}|${nextDate.toISOString().slice(0, 10)}`;
@@ -98,7 +93,7 @@ export function generateDueSubscriptionTransactions(
           subscriptionKey: cycleKey,
         });
       }
-      const advanced = advanceBillingDate(nextDate.toISOString(), sub.cycle, sub.customDays);
+      const advanced = advanceBillingDate(nextDate.toISOString(), sub.cycle, sub.customDays, billingDay);
       nextDate = new Date(advanced);
       currentSub = { ...currentSub, nextBillingDate: advanced };
     }

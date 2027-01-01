@@ -12,7 +12,7 @@ import { resolveTheme } from './utils/theme';
 import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getMonthSummary } from './utils/calculations';
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
-import {postPayment} from './utils/payments';
+import {postPayment, replaceLedgerItems, subscriptionDue} from './utils/payments';
 import { useBudgetData } from './hooks/useBudgetData';
 import { LedgerMotion, useColorTransition, Tap } from './components/AnimatedUI';
 import { Profile } from './components/Profile';
@@ -165,7 +165,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     confirmDelete(() => {
       const index = data.items.findIndex(item => item.id === transaction.id);
       setFeedback(notice('Transaction deleted', { item: transaction, index }));
-      save(current => ({ ...current, items: current.items.filter(item => item.id !== transaction.id) }));
+      save(current => replaceLedgerItems(current, current.items.filter(item => item.id !== transaction.id), transaction));
       setSelectedTransaction(null);
     });
   };
@@ -174,7 +174,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     setFeedback(null);
   };
   const duplicateSelectedTransaction = transaction => {
-    save({ items: [duplicateTransaction(transaction), ...data.items] });
+    save(current => ({...current, items: [duplicateTransaction(transaction), ...current.items]}));
     setFeedback(notice('Transaction duplicated'));
     setSelectedTransaction(null);
   };
@@ -241,8 +241,8 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         manualOverride: manualCategorySelected,
       });
       const editedMerchant = kind === 'expense' ? merchant.trim() : (form.item.merchant || '');
-      save({
-        items: applyTransactionEdit(data.items, form.item.id, {
+      await persist(current => ({
+        ...replaceLedgerItems(current, applyTransactionEdit(current.items, form.item.id, {
           type: kind,
           category,
           subcategory,
@@ -252,9 +252,9 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
           date: entryDate.toISOString(),
           merchant: editedMerchant || null,
           paymentMethod, accountId,
-        }),
-        ...(editedMerchant && { recentMerchants: [editedMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
-      });
+        }), form.item),
+        ...(editedMerchant && { recentMerchants: [editedMerchant, ...(current.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
+      }));
     } else {
       const category = resolveTransactionCategory({
         type: kind,
@@ -349,13 +349,13 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
 
   const logBnplPayment = (planId, amountLkr, accountId, conversion) => {
     const plan = (data.bnplPlans || []).find(item => item.id === planId);
-    if (!plan) return Alert.alert('Plan not found', 'Refresh the Plan screen and try again.');
+    if (!plan) throw RangeError('Plan not found.');
     const outstanding = (plan.schedule || []).reduce(
       (total, installment) => total + Math.max(0, installment.amount - installment.paidAmount),
       0
     );
-    if (!(amountLkr > 0) || amountLkr > outstanding) {
-      return Alert.alert('Check the payment amount', 'The payment must be positive and no more than the outstanding balance.');
+    if (!(amountLkr > 0) || Math.round(amountLkr*100) > Math.round(outstanding*100)) {
+      throw RangeError('The payment must be positive and no more than the outstanding balance.');
     }
     const transaction = {
       id: `bnpl-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -369,7 +369,11 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
       date: new Date().toISOString(),
       accountId, paymentMethod: 'Cash',
     };
-    save(current=>postPayment(current,transaction,{planId}));
+    return persist(current => {
+      const result = postPayment(current,transaction,{planId});
+      if (result === current) throw RangeError('Check the plan balance and payment account.');
+      return result;
+    });
   };
 
   const logSubscriptionPayment = (subscriptionId,accountId) => {
@@ -381,9 +385,6 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     }
     const billingDateIso = billingDate.toISOString();
     const billingKey = `${subscription.id}|${billingDateIso}`;
-    if (data.items.some(item => item.subscriptionPaymentKey === billingKey)) {
-      return Alert.alert('Payment already logged', 'This billing period already has a recorded payment.');
-    }
     let amountLkr;
     try {
       amountLkr = toBaseCurrency(subscription.amount, {
@@ -394,20 +395,26 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
       if (!(error instanceof RangeError)) throw error;
       return Alert.alert('Exchange rate required', error.message);
     }
+    const remaining = subscriptionDue(subscription, billingKey, data.items, amountLkr);
+    if (!(remaining > 0)) return Alert.alert('Payment already logged');
     const transaction = {
       id: `subscription-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: 'expense',
       category: 'Subscriptions',
       subcategory: subscription.group || 'Membership',
       merchant: subscription.name,
-      amount: amountLkr,
+      amount: remaining,
       note: `${subscription.name} subscription payment`,
       date: new Date().toISOString(),
       accountId, paymentMethod: 'Cash',
-      conversion:original(subscription.amount,{...preferences,defaultCurrency:subscription.currency}),
+      conversion:remaining!==amountLkr?original(remaining,{}):original(subscription.amount,{...preferences,defaultCurrency:subscription.currency}),
       subscriptionPaymentKey: billingKey,
     };
-    save(current=>postPayment(current,transaction,{subscriptionId,billingDateIso}));
+    return persist(current => {
+      const result = postPayment(current,transaction,{subscriptionId,billingDateIso});
+      if (result === current) throw RangeError('This period was already paid or the account is unavailable.');
+      return result;
+    });
   };
 
   const num = t => parseAmount(t) || 0;

@@ -1,3 +1,4 @@
+import {useBudgetData} from '../hooks/useBudgetData';
 import { PressButton as Pressable } from './AnimatedUI';
 import {original} from "../utils/rates";
 import { AccountPicker } from './AccountPicker';
@@ -24,6 +25,18 @@ export function CommitmentManager({
   logSubscriptionPayment,
   logBnplPayment,
 }) {
+  const {persist} = useBudgetData();
+  const lock = useRef(false);
+  const [busy,setBusy] = useState(false);
+  const suggested = useRef(null);
+  const guarded = async action => {
+    if(lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try { await action(); }
+    catch(error) { Alert.alert('Could not save', error.message); }
+    finally { lock.current=false; setBusy(false); }
+  };
   const [chosen,chooseAccount]=useState(null);
   const accountId=data.accounts.some(a=>a.id===chosen&&!a.archived)?chosen:data.defaultAccount;
   const sheetRef = useRef(null);
@@ -89,6 +102,7 @@ export function CommitmentManager({
         preferences.defaultCurrency,
         preferences.exchangeRates
       );
+      suggested.current = {display:Math.round(displayAmount * 100) / 100, base:Math.round(nextAmount*100)/100};
       setAmount(nextInstallment ? String(Math.round(displayAmount * 100) / 100) : '');
       setCurrency(preferences.defaultCurrency || 'LKR');
     }
@@ -106,7 +120,7 @@ export function CommitmentManager({
     ]);
   };
 
-  const saveForm = () => {
+  const saveForm = async () => {
     const value = parseAmount(amount);
     if (!Number.isFinite(value) || value <= 0) {
       Alert.alert('Enter a valid amount', 'The amount must be greater than zero.');
@@ -139,6 +153,7 @@ export function CommitmentManager({
         const downPaymentTransaction = downLkr > 0
           ? {
             id: `bnpl-down-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            bnplPlanId: plan.id, downPayment: true,
             type: 'expense',
             category: 'Buy Now, Pay Later',
             subcategory: provider,
@@ -149,7 +164,7 @@ export function CommitmentManager({
             paymentMethod: 'Cash',
           }
           : null;
-        save(current => ({
+        await persist(current => ({
           ...current,
           bnplPlans: [plan, ...(current.bnplPlans || [])],
           ...(downPaymentTransaction && { items: [downPaymentTransaction, ...(current.items || [])] }),
@@ -169,16 +184,16 @@ export function CommitmentManager({
           status: 'active',
           nextBillingDate: nextBillingDate.toISOString(),
         };
-        save(current => ({ ...current, subscriptions: [subscription, ...(current.subscriptions || [])] }));
+        await persist(current => ({ ...current, subscriptions: [subscription, ...(current.subscriptions || [])] }));
       } else if (formType === 'payment' && selectedPlan) {
-        const payment = toBaseCurrency(value, preferences);
-        logBnplPayment(selectedPlan.id, payment,accountId,original(value,preferences));
+        const payment = value===suggested.current?.display ? suggested.current.base : toBaseCurrency(value, preferences);
+        await logBnplPayment(selectedPlan.id, payment,accountId,original(value,preferences));
       }
       clearDirty();
       setFormType(null);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      Alert.alert('Exchange rate required', error.message);
+      Alert.alert('Check the payment', error.message);
     }
   };
 
@@ -267,7 +282,10 @@ export function CommitmentManager({
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {subscription.status === 'active' && (
-                <Action label="Log payment" c={c} onPress={() => logSubscriptionPayment(subscription.id,accountId)} />
+                <Action label="Log payment" c={c} onPress={() => Alert.alert('Record payment?', subscription.name, [
+                  {text:'Cancel',style:'cancel'},
+                  {text:'Record',onPress:()=>guarded(()=>logSubscriptionPayment(subscription.id,accountId))}
+                ])} />
               )}
               <Action
                 label={subscription.status === 'active' ? 'Pause' : 'Resume'}
@@ -378,10 +396,10 @@ export function CommitmentManager({
               )}
               <Pressable
                 accessibilityRole="button"
-                onPress={saveForm}
+                disabled={busy} onPress={() => guarded(saveForm)}
                 style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}>
                 <Text style={{ color: c.accentText, textAlign: 'center', fontWeight: '700' }}>
-                  {formType === 'payment' ? 'Save payment' : 'Save'}
+                  {busy ? 'Saving…' : formType === 'payment' ? 'Save payment' : 'Save'}
                 </Text>
               </Pressable>
             </ScrollView>

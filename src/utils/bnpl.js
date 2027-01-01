@@ -1,3 +1,4 @@
+import { monthAfter, monthKey } from './colombo.js';
 export const BNPL_PROVIDERS = [
   { id: 'koko', name: 'Koko', defaultInstallments: 3 },
   { id: 'mintpay', name: 'Mintpay', defaultInstallments: 3 },
@@ -27,15 +28,11 @@ export function createBnplPlan({
   const start = new Date(purchaseDate);
 
   const schedule = Array.from({ length: count }, (_, index) => {
-    const due = new Date(start);
-    due.setDate(1);
-    due.setMonth(start.getMonth() + index + 1);
-    const finalDayOfMonth = new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate();
-    due.setDate(Math.min(start.getDate(), finalDayOfMonth));
     const amountCents = baseCents + (index === count - 1 ? remainder : 0);
     return {
       index: index + 1,
-      dueDate: due.toISOString(),
+      id: id + ':' + (index + 1),
+      dueDate: monthAfter(start, index + 1),
       amount: amountCents / 100,
       paidAmount: 0,
       status: 'pending',
@@ -99,7 +96,7 @@ export function getBnplSummary(plans = [], now = new Date()) {
       outstanding += owed;
       const due = new Date(inst.dueDate);
       const isThisMonth =
-        due.getMonth() === now.getMonth() && due.getFullYear() === now.getFullYear();
+        monthKey(due) === monthKey(now);
       if (isThisMonth) monthlyObligation += owed;
       upcoming.push({
         planId: plan.id,

@@ -52,8 +52,12 @@ export function groupTransactionsByDate(items = []) {
 }
 
 export function duplicateTransaction(item) {
+  const ordinary = { ...item };
+  for (const key of ['bnplPlanId', 'downPayment', 'allocations', 'subscriptionId',
+    'subscriptionKey', 'subscriptionPaymentKey', 'billingAmount', 'transferId',
+    'allowanceId', 'occurrenceKey', 'templateId', 'checked']) delete ordinary[key];
   return {
-    ...item,
+    ...ordinary,
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     date: new Date().toISOString(),
   };

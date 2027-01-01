@@ -1,3 +1,4 @@
+import {linkLegacyPayments} from './payments.js';
 import { initialAccounts } from './accounts.js';
 import { BUDGET_STORAGE_KEY, CATEGORY_PRESETS, STORAGE_VERSION } from '../constants/budget.js';
 import { DEFAULT_PREFERENCES } from '../constants/preferences.js';
@@ -66,7 +67,7 @@ export function migrateBudgetData(raw) {
 
   data.items = data.items.map(item => item.accountId ? item : {...item,accountId:'legacy'});
   data.version = STORAGE_VERSION;
-  return data;
+  return linkLegacyPayments(data);
 }
 
 export function parseBudgetData(value) {
