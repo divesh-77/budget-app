@@ -52,6 +52,7 @@ export default function Budget({ tab }) {
   });
   const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
   const [subcategory, setSubcategory] = useState('');
+  const [manualCategory, setManualCategory] = useState(false);
 
   useEffect(() => {
     if (data) setTheme(data.dark);
@@ -89,13 +90,18 @@ export default function Budget({ tab }) {
   const editTransaction = transaction => {
     setSelectedTransaction(null);
     setAmount(String(transaction.amount));
-    setCat(transaction.category);
+    setCat(
+      transaction.type === 'income' || !CATS[transaction.category]
+        ? getDefaultExpenseCategory(CATS)
+        : transaction.category
+    );
     setNote(transaction.note || '');
     setEntryDate(new Date(transaction.date));
     setFav(false);
     setSplitCat(null);
     setSplitAmount('');
     setSubcategory(transaction.subcategory || '');
+    setManualCategory(true);
     setForm({ kind: transaction.type, item: transaction });
   };
   const deleteTransaction = transaction => {
@@ -151,9 +157,14 @@ export default function Budget({ tab }) {
     } else if (form.item) {
       const category = kind === 'income' ? 'Income' : cat;
       save({
-        items: data.items.map(item => item.id === form.item.id
-          ? { ...item, type: kind, category, subcategory: subcategory || null, amount: value, note: note.trim(), date: entryDate.toISOString() }
-          : item),
+        items: applyTransactionEdit(data.items, form.item.id, {
+          type: kind,
+          category,
+          subcategory,
+          amount: value,
+          note,
+          date: entryDate.toISOString(),
+        }),
       });
     } else {
       const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
