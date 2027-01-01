@@ -100,7 +100,6 @@ export default function Budget({ tab }) {
     setSplitCat(null);
     setSplitAmount('');
     setSubcategory(transaction.subcategory || '');
-    setManualCategory(true);
     setForm({ kind: transaction.type, item: transaction });
   };
   const deleteTransaction = transaction => {
