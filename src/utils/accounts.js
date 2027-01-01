@@ -104,3 +104,10 @@ export function reconcile(data, accountId, target, id, date) {
       }
     : data;
 }
+
+export function accountOptions(accounts,selected,query,all=false){
+ const choices=accounts.filter(a=>!a.archived||(!all&&a.id===selected));
+ if(all)choices.unshift({id:'all',name:'All accounts'});
+ const key=query.toLowerCase().trim();
+ return choices.filter(a=>[a.name,a.type,a.provider].join(' ').toLowerCase().includes(key));
+}

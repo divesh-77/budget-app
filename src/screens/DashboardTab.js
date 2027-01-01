@@ -57,8 +57,9 @@ export function DashboardTab({
         <Tap onPress={()=>open('budget')}>{row('Monthly budget',data.budget?money(data.budget):'Set limit  ›')}</Tap>
       </View>
       <View style={card}>
-        <AccountPicker all accounts={data.accounts} label="Financial activity" c={c} value={active} onChange={select}/>
-        <Activity items={items} period={period} setPeriod={setPeriod} c={c} money={money} hidden={data.preferences.amountsVisible===false}/>
+        <Activity items={items} period={period} setPeriod={setPeriod} c={c} money={money} hidden={data.preferences.amountsVisible===false}>
+          <AccountPicker all accounts={data.accounts} c={c} value={active} onChange={select}/>
+        </Activity>
       </View>
       <SectionHeading title="Accounts" action="Manage" onPress={()=>router.push('/accounts')} text={text} accent={c.accent}/>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.favorites}>
