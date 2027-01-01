@@ -76,7 +76,7 @@ function AccountPage({ data, mode, id }) {
   const card = {
     backgroundColor: c.card,
     padding: 18,
-    borderRadius: 22,
+    borderRadius: 20,
     gap: 12,
   };
   const label = (s, size = 15) => (
@@ -257,7 +257,7 @@ function AccountPage({ data, mode, id }) {
             <Tap
               key={color}
               style={{
-                borderRadius: 22,
+                borderRadius: 20,
                 width: 44,
                 height: 44,
                 backgroundColor: color,
@@ -296,27 +296,19 @@ function AccountPage({ data, mode, id }) {
           return (
             <Tap
               key={a.id}
-              style={{ ...card, borderLeftColor: a.color, borderLeftWidth: 5 }}
+              style={{ ...card, paddingVertical: 14, gap: 6 }}
               onPress={() => go('detail', a.id)}
             >
-              {label(a.icon + ' ' + a.name + '  ›', 18)}
-              {label(
-                a.type +
-                  (a.archived
-                    ? ' · Archived'
-                    : a.id === data.defaultAccount
-                      ? ' · Default'
-                      : ''),
-              )}
-              {label(money(byId[a.id], a.currency), 21)}
-              {last &&
-                label(
-                  last.category +
-                    ' · ' +
-                    money(last.amount) +
-                    ' · ' +
-                    new Date(last.date).toLocaleDateString(),
-                )}
+              <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+                <View style={{backgroundColor:a.color+'20',borderRadius:22,width:44,height:44,alignItems:'center',justifyContent:'center'}}>{label(a.icon,21)}</View>
+                <View style={{flex:1,gap:4}}>
+                  {label(a.name,17)}
+                  <Text style={{color:c.muted,fontSize:13}}>{a.type}{a.archived?' · Archived':a.id===data.defaultAccount?' · Default':''}</Text>
+                </View>
+                <Text style={{color:c.muted,fontSize:22}}>›</Text>
+              </View>
+              {label(money(byId[a.id], a.currency),20)}
+              {last&&<Text numberOfLines={1} style={{color:c.muted,fontSize:13}}>{last.category} · {money(last.amount)} · {new Date(last.date).toLocaleDateString()}</Text>}
             </Tap>
           );
         })}

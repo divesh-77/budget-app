@@ -26,7 +26,7 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
   const legacyAppearance = hasStoredData ? (legacyDark ? 'dark' : 'light') : 'system';
   const requestedLandingPage = preferences.landingPage === 'Goals' ? 'Plan' : preferences.landingPage;
   const customTheme = normalizeCustomTheme(preferences.customTheme);
-  const requestedTheme = preferences.themeId;
+  const requestedTheme = preferences.themeId ?? DEFAULT_PREFERENCES.themeId;
 
   return {
     ...DEFAULT_PREFERENCES,
@@ -43,7 +43,7 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
       ? 'custom'
       : THEME_PRESETS.some(theme => theme.id === requestedTheme)
         ? requestedTheme
-        : DEFAULT_PREFERENCES.themeId,
+        : 'ocean',
     customTheme,
     landingPage: LANDING_PAGES.includes(requestedLandingPage)
       ? requestedLandingPage

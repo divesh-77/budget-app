@@ -74,6 +74,9 @@ export const THEME_PRESETS = [
   defineTheme('amoled','AMOLED',
     { bg:'#FAFAFA',card:'#FFFFFF',soft:'#EEEEEE',border:'#CCCCCC',accent:'#374596' },
     { bg:'#000000',card:'#101010',soft:'#202020',border:'#363636',accent:'#A8BBFF' }),
+  defineTheme('classic', 'Classic',
+    { bg:'#F1F3F6', card:'#FFFFFE', text:'#171A2B', muted:'#606574', soft:'#E3E7ED', border:'#E5E8ED', accent:'#1664A4', positive:'#10724F', negative:'#BF303A' },
+    { bg:'#0F111A', card:'#1B1E2B', text:'#F1F2F8', muted:'#A3A8B4', soft:'#2B2F40', border:'#303442', accent:'#65B7FF', positive:'#48C897', negative:'#FF7278' }),
 ];
 
 export const THEMES = {

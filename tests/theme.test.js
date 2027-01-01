@@ -11,7 +11,7 @@ import {
 } from '../src/utils/theme.js';
 
 test('all built-in palettes meet the theme contrast requirements', () => {
-  assert.equal(THEME_PRESETS.length, 13);
+  assert.equal(THEME_PRESETS.length, 14);
   for (const theme of THEME_PRESETS) {
     assert.equal(validateThemePalette(theme.light).valid, true, `${theme.name} light`);
     assert.equal(validateThemePalette(theme.dark).valid, true, `${theme.name} dark`);
@@ -78,3 +78,10 @@ test('multiple named palettes and recent colors survive reload',()=>{
  assert.equal(resolveTheme({themeId:'amoled'},'dark').bg,'#000000');
 });
 test('picker round trip',()=>{for(const v of ['#00FF00','#0044AA','#000000','#FF0022'])assert.equal(rgb(hsv(v)),v)});
+
+test('Classic starts new profiles with the original surfaces and respects saved themes',()=>{
+ const p=migratePreferences(null);
+ assert.equal(resolveTheme(p,'light').bg,'#F1F3F6');
+ assert.equal(resolveTheme(p,'dark').card,'#1B1E2B');
+ assert.equal(migratePreferences({themeId:'ocean'}).themeId,'ocean');
+});

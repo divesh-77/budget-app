@@ -40,7 +40,7 @@ export function DashboardTab({
   const items=active==='all'?data.items:data.items.filter(i=>i.accountId===active);
   return (
     <>
-      <Text style={[text,styles.secondary]}>{greeting}</Text>
+      <Text style={[text,{fontSize:21,fontWeight:"700"}]}>{greeting}</Text>
       <View style={[card,styles.hero]}>
         <Tap onPress={()=>router.push('/accounts')} style={{gap:8}}>
           <Text style={[text,styles.label]}>RECORDED BALANCE  ›</Text>
@@ -60,8 +60,8 @@ export function DashboardTab({
       <SectionHeading title="Accounts" action="Manage" onPress={()=>router.push('/accounts')} text={text} accent={c.accent}/>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.favorites}>
         {data.accounts.filter(a=>!a.archived).map(a=><Tap key={a.id} onPress={()=>router.push({pathname:'/accounts',params:{mode:'detail',id:a.id}})}
-          style={[card,{borderLeftColor:a.color,borderLeftWidth:4,maxWidth:210}]}>
-          <Text style={[text,styles.secondary]} numberOfLines={1}>{a.icon} {a.name}</Text>
+          style={[card,{paddingVertical:13,maxWidth:210,gap:5}]}>
+          <Text style={[text,styles.secondary]} numberOfLines={1}><Text style={{color:a.color}}>●</Text> {a.icon} {a.name}</Text>
           <Text style={[text,{fontWeight:'700'}]}>{money(byId[a.id])}</Text>
         </Tap>)}
       </ScrollView>
