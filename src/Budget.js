@@ -14,7 +14,7 @@ import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCa
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { EntryModal } from './components/EntryModal';
-import { duplicateTransaction, filterAndSortTransactions } from './utils/transactions';
+import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory } from './utils/transactions';
 import { applyCategoryChange } from './utils/categories';
 import { budgetStyles as s } from './styles/budgetStyles';
 import { DashboardTab } from './screens/DashboardTab';
@@ -52,7 +52,6 @@ export default function Budget({ tab }) {
   });
   const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
   const [subcategory, setSubcategory] = useState('');
-  const [manualCategory, setManualCategory] = useState(false);
 
   useEffect(() => {
     if (data) setTheme(data.dark);
