@@ -20,7 +20,9 @@ export const ACCENT_COLORS = [
 
 export const DEFAULT_PREFERENCES = {
   appearance: 'system',
-  accentColor: '#2E92E4',
+  accentColor: null,
+  themeId: 'ocean',
+  customTheme: null,
   landingPage: 'Home',
   amountsVisible: true,
   animationsEnabled: true,

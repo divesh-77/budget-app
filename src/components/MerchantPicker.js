@@ -39,7 +39,7 @@ export function MerchantPicker({
                 paddingHorizontal: 12,
                 paddingVertical: 8,
               }}>
-              <Text style={{ color: selectedMerchant === name ? '#fff' : c.text, fontSize: 14 }}>
+              <Text style={{ color: selectedMerchant === name ? c.accentText : c.text, fontSize: 14 }}>
                 🕒 {name}
               </Text>
             </MotionPressable>
@@ -58,7 +58,7 @@ export function MerchantPicker({
                 paddingHorizontal: 12,
                 paddingVertical: 8,
               }}>
-              <Text style={{ color: selectedMerchant === name ? '#fff' : c.text, fontSize: 14 }}>
+              <Text style={{ color: selectedMerchant === name ? c.accentText : c.text, fontSize: 14 }}>
                 ★ {name}
               </Text>
             </MotionPressable>
@@ -78,7 +78,7 @@ export function MerchantPicker({
                 paddingHorizontal: 12,
                 paddingVertical: 8,
               }}>
-              <Text style={{ color: active ? '#fff' : c.text, fontSize: 14 }}>
+              <Text style={{ color: active ? c.accentText : c.text, fontSize: 14 }}>
                 {m.icon || '🏪'} {m.name}
               </Text>
             </MotionPressable>
@@ -92,7 +92,7 @@ export function MerchantPicker({
               setQuery('');
             }}
             style={{ backgroundColor: accent, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Text style={{ color: '#fff', fontWeight: '600' }}>{`+ Add "${query.trim()}"`}</Text>
+            <Text style={{ color: c.accentText, fontWeight: '600' }}>{`+ Add "${query.trim()}"`}</Text>
           </MotionPressable>
         )}
       </ScrollView>

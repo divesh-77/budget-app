@@ -3,7 +3,7 @@ import { Alert, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATEGORIES as DEFAULT_CATS, CATEGORY_ICONS as DEFAULT_ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
-import { COLORS, THEMES } from './theme/theme';
+import { resolveTheme } from './utils/theme';
 import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
@@ -57,8 +57,10 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
   const [subcategory, setSubcategory] = useState('');
 
-  const appearance = data?.preferences?.appearance || (data ? (data.dark ? 'dark' : 'light') : 'system');
-  const dark = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
+  const preferences = data?.preferences || {};
+  const appearance = preferences.appearance || (data ? (data.dark ? 'dark' : 'light') : 'system');
+  const c = resolveTheme({ ...preferences, appearance }, systemColorScheme);
+  const dark = c.dark;
 
   useEffect(() => {
     setTheme(appearance);
@@ -79,16 +81,14 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
 
   if (!data) return null;
 
-  const preferences = data.preferences || {};
   const page = routePage || 'Limits';
   const view = routeView || 'Overview';
-  const BLUE = preferences.accentColor || COLORS.blue;
+  const BLUE = c.accent;
   const CATS = data.categories || DEFAULT_CATS;
   const ICONS = Object.fromEntries(Object.entries(CATS).map(([k, value]) =>
     [k, value.icon || DEFAULT_ICONS[k] || '🏷️']
   ));
   ICONS.Income = DEFAULT_ICONS.Income;
-  const c = { ...(dark ? THEMES.dark : THEMES.light), dark, accent: BLUE };
   const GREEN = c.positive;
   const RED = c.negative;
   const money = n => preferences.amountsVisible === false ? '••••' : formatMoney(n, preferences);
@@ -438,7 +438,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
 
   const bar = (part, color) => <ProgressBar progress={part} color={color} backgroundColor={c.soft} />;
   const row = (left, right, color) => <SummaryRow left={left} right={right} color={color} textStyle={text} />;
-  const chip = (label, on, press) => <SelectionChip key={label} label={label} selected={on} onPress={press} selectedColor={BLUE} inactiveColor={c.soft} textStyle={text} />;
+  const chip = (label, on, press) => <SelectionChip key={label} label={label} selected={on} onPress={press} selectedColor={BLUE} selectedTextColor={c.accentText} inactiveColor={c.soft} textStyle={text} />;
   const updateHistoryFilter = (key, value) => setHistoryFilters(current => ({ ...current, [key]: value }));
   const baseHistoryFilters = {
     ...historyFilters,
@@ -466,14 +466,14 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
               {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
               {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
               {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
-              {tab === 'Settings' && <SettingsTab page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
+              {tab === 'Settings' && <SettingsTab key={routePage || 'settings'} page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
             </Slide>
           </ScrollView>
         )}
         {deletedTransaction && (
           <View style={[s.undo, { backgroundColor: c.card }]}>
             <Text style={text}>Transaction deleted</Text>
-            <SelectionChip label="Undo" selected onPress={undoDelete} selectedColor={BLUE} inactiveColor={c.soft} textStyle={text} />
+            <SelectionChip label="Undo" selected onPress={undoDelete} selectedColor={BLUE} selectedTextColor={c.accentText} inactiveColor={c.soft} textStyle={text} />
           </View>
         )}
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />

@@ -1,10 +1,11 @@
 import {
-  ACCENT_COLORS,
   CURRENCIES,
   DEFAULT_PREFERENCES,
   LANDING_PAGES,
 } from '../constants/preferences.js';
 import { CURRENCY } from '../constants/budget.js';
+import { THEME_PRESETS } from '../theme/theme.js';
+import { isHexColor, normalizeCustomTheme } from './theme.js';
 
 export function migratePreferences(stored, legacyDark, hasStoredData) {
   const preferences = stored && typeof stored === 'object' ? stored : {};
@@ -24,6 +25,8 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
   const defaultCurrency = exchangeRates[requestedCurrency] ? requestedCurrency : CURRENCY.code;
   const legacyAppearance = hasStoredData ? (legacyDark ? 'dark' : 'light') : 'system';
   const requestedLandingPage = preferences.landingPage === 'Goals' ? 'Plan' : preferences.landingPage;
+  const customTheme = normalizeCustomTheme(preferences.customTheme);
+  const requestedTheme = preferences.themeId;
 
   return {
     ...DEFAULT_PREFERENCES,
@@ -31,9 +34,17 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
     appearance: ['system', 'light', 'dark'].includes(preferences.appearance)
       ? preferences.appearance
       : legacyAppearance,
-    accentColor: ACCENT_COLORS.some(color => color.value === preferences.accentColor)
-      ? preferences.accentColor
+    accentColor: preferences.accentColor == null
+      ? DEFAULT_PREFERENCES.accentColor
+      : isHexColor(preferences.accentColor)
+      ? preferences.accentColor.toUpperCase()
       : DEFAULT_PREFERENCES.accentColor,
+    themeId: requestedTheme === 'custom' && customTheme
+      ? 'custom'
+      : THEME_PRESETS.some(theme => theme.id === requestedTheme)
+        ? requestedTheme
+        : DEFAULT_PREFERENCES.themeId,
+    customTheme,
     landingPage: LANDING_PAGES.includes(requestedLandingPage)
       ? requestedLandingPage
       : DEFAULT_PREFERENCES.landingPage,

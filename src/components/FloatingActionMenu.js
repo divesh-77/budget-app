@@ -47,7 +47,7 @@ export function FloatingActionMenu({ c, snackbarVisible, onAction }) {
           hitSlop={8}
           onPress={() => setExpanded(current => !current)}
           style={[styles.button, { backgroundColor: c.accent }]}>
-          <Text style={styles.buttonSymbol}>{expanded ? '×' : '+'}</Text>
+          <Text style={[styles.buttonSymbol, { color: c.accentText }]}>{expanded ? '×' : '+'}</Text>
         </MotionPressable>
       </View>
     </>

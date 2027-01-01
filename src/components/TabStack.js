@@ -1,15 +1,14 @@
 import { Stack } from 'expo-router';
 import { Platform, useColorScheme } from 'react-native';
 import { useBudgetData } from '../hooks/useBudgetData';
-import { THEMES } from '../theme/theme';
+import { resolveTheme } from '../utils/theme';
 import { useReduceMotion } from './MotionPreferences';
 
 export function TabStack() {
   const { data } = useBudgetData();
   const systemColorScheme = useColorScheme();
   const preferences = data?.preferences || {};
-  const appearance = preferences.appearance || 'system';
-  const dark = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
+  const theme = resolveTheme(preferences, systemColorScheme);
   const reduceMotion = useReduceMotion();
 
   return (
@@ -20,7 +19,7 @@ export function TabStack() {
         animationMatchesGesture: true,
         gestureEnabled: true,
         gestureDirection: 'horizontal',
-        contentStyle: { backgroundColor: dark ? THEMES.dark.bg : THEMES.light.bg },
+        contentStyle: { backgroundColor: theme.bg },
       }}
     />
   );

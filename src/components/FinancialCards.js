@@ -23,12 +23,20 @@ export function SummaryRow({ left, right, color, textStyle }) {
   );
 }
 
-export function SelectionChip({ label, selected, onPress, selectedColor, inactiveColor, textStyle }) {
+export function SelectionChip({
+  label,
+  selected,
+  onPress,
+  selectedColor,
+  selectedTextColor = '#fff',
+  inactiveColor,
+  textStyle,
+}) {
   return (
     <Tap
       onPress={onPress}
       style={{ borderRadius: 14, paddingVertical: 11, paddingHorizontal: 18, backgroundColor: selected ? selectedColor : inactiveColor }}>
-      <Text style={[textStyle, { textAlign: 'center' }, selected && { color: '#fff' }]}>{label}</Text>
+      <Text style={[textStyle, { textAlign: 'center' }, selected && { color: selectedTextColor }]}>{label}</Text>
     </Tap>
   );
 }

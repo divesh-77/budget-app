@@ -210,7 +210,7 @@ export function CommitmentManager({
         accessibilityRole="button"
         onPress={() => openForm(kind === 'bnpl' ? 'bnpl' : 'subscription')}
         style={{ backgroundColor: c.accent, borderRadius: 14, padding: 14 }}>
-        <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>
+        <Text style={{ color: c.accentText, fontWeight: '700', textAlign: 'center' }}>
           {kind === 'bnpl' ? 'Add installment plan' : 'Add subscription'}
         </Text>
       </Pressable>
@@ -373,7 +373,7 @@ export function CommitmentManager({
                 accessibilityRole="button"
                 onPress={saveForm}
                 style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}>
-                <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '700' }}>
+                <Text style={{ color: c.accentText, textAlign: 'center', fontWeight: '700' }}>
                   {formType === 'payment' ? 'Save payment' : 'Save'}
                 </Text>
               </Pressable>
@@ -417,7 +417,7 @@ function ChoiceList({ label, options, value, onChange, c }) {
             accessibilityState={{ selected: value === option }}
             onPress={() => onChange(option)}
             style={{ backgroundColor: value === option ? c.accent : c.soft, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9 }}>
-            <Text style={{ color: value === option ? '#fff' : c.text }}>{option}</Text>
+            <Text style={{ color: value === option ? c.accentText : c.text }}>{option}</Text>
           </Pressable>
         ))}
       </ScrollView>

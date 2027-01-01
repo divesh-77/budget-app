@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { THEME_PRESETS } from '../src/theme/theme.js';
+import { migratePreferences } from '../src/utils/preferences.js';
+import {
+  createCustomTheme,
+  resolveTheme,
+  validateCustomTheme,
+  validateThemePalette,
+} from '../src/utils/theme.js';
+
+test('all built-in palettes meet the theme contrast requirements', () => {
+  assert.equal(THEME_PRESETS.length, 12);
+  for (const theme of THEME_PRESETS) {
+    assert.equal(validateThemePalette(theme.light).valid, true, `${theme.name} light`);
+    assert.equal(validateThemePalette(theme.dark).valid, true, `${theme.name} dark`);
+  }
+});
+
+test('custom palettes are rejected when text contrast is insufficient', () => {
+  const customTheme = createCustomTheme('ocean');
+  customTheme.light.text = customTheme.light.bg;
+
+  const validation = validateCustomTheme(customTheme);
+  assert.equal(validation.valid, false);
+  assert.match(validation.errors.join(' '), /Light: Text needs a contrast ratio/);
+});
+
+test('theme migration preserves valid custom colors and falls back from invalid themes', () => {
+  const customTheme = createCustomTheme('rose');
+  const migrated = migratePreferences({ themeId: 'custom', customTheme }, false, true);
+  assert.equal(migrated.themeId, 'custom');
+  assert.deepEqual(migrated.customTheme, customTheme);
+
+  const invalidTheme = {
+    ...customTheme,
+    dark: { ...customTheme.dark, text: customTheme.dark.bg },
+  };
+  const invalid = migratePreferences({ themeId: 'custom', customTheme: invalidTheme }, false, true);
+  assert.equal(invalid.themeId, 'ocean');
+  assert.equal(invalid.customTheme, null);
+});
+
+test('theme resolution follows system appearance and the selected custom palette', () => {
+  const forest = THEME_PRESETS.find(theme => theme.id === 'forest');
+  const preferences = migratePreferences({
+    themeId: 'forest',
+    accentColor: null,
+    appearance: 'system',
+  }, false, true);
+  assert.equal(resolveTheme(preferences, 'light').bg, forest.light.bg);
+  assert.equal(resolveTheme(preferences, 'dark').bg, forest.dark.bg);
+  assert.equal(resolveTheme(preferences, 'dark').accent, forest.dark.accent);
+  const legacyAccent = migratePreferences({
+    themeId: 'forest',
+    accentColor: '#2E92E4',
+    appearance: 'dark',
+  }, false, true);
+  assert.equal(resolveTheme(legacyAccent, 'light').accent, '#2E92E4');
+
+  const customTheme = createCustomTheme('rose');
+  const customPreferences = migratePreferences({
+    themeId: 'custom',
+    customTheme,
+    appearance: 'dark',
+  }, false, true);
+  const resolved = resolveTheme(customPreferences, 'light');
+  assert.equal(resolved.bg, customTheme.dark.bg);
+  assert.equal(resolved.accent, customTheme.dark.accent);
+});

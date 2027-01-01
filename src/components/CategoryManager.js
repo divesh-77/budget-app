@@ -176,7 +176,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
               <Text style={{ color: c.text, fontWeight: '700' }}>Subcategories</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TextInput value={subcategory} onChangeText={setSubcategory} placeholder="Add subcategory" placeholderTextColor={c.muted} style={{ flex: 1, color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14 }} />
-                <MotionPressable onPress={addSubcategory} style={{ backgroundColor: c.accent, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>Add</Text></MotionPressable>
+                <MotionPressable onPress={addSubcategory} style={{ backgroundColor: c.accent, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}><Text style={{ color: c.accentText, fontWeight: '700' }}>Add</Text></MotionPressable>
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {subcategories.map(value => (
@@ -191,7 +191,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {Object.keys(categories).filter(value => value !== editing).map(value => (
                       <MotionPressable key={value} onPress={() => setReassignTo(value)} style={{ backgroundColor: reassignTo === value ? c.accent : c.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-                        <Text style={{ color: reassignTo === value ? '#fff' : c.text }}>{value}</Text>
+                        <Text style={{ color: reassignTo === value ? c.accentText : c.text }}>{value}</Text>
                       </MotionPressable>
                     ))}
                   </View>
@@ -202,7 +202,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
                   ))}
                 </>
               )}
-              <MotionPressable onPress={saveCategory} style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}><Text style={{ color: '#fff', textAlign: 'center', fontWeight: '700' }}>Save category</Text></MotionPressable>
+              <MotionPressable onPress={saveCategory} style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}><Text style={{ color: c.accentText, textAlign: 'center', fontWeight: '700' }}>Save category</Text></MotionPressable>
               {editing && <MotionPressable onPress={() => deleteCategory(editing)} style={{ backgroundColor: c.soft, borderRadius: 14, padding: 15 }}><Text style={{ color: c.negative, textAlign: 'center', fontWeight: '700' }}>Delete category</Text></MotionPressable>}
               <MotionPressable onPress={() => setEditing(null)} style={{ padding: 10 }}><Text style={{ color: c.text, textAlign: 'center' }}>Back</Text></MotionPressable>
             </View>

@@ -192,7 +192,7 @@ export function MerchantDirectory({
                   accessibilityState={{ selected: filter === value }}
                   onPress={() => setFilter(value)}
                   style={[styles.filter, { backgroundColor: filter === value ? accent : c.card }]}>
-                  <Text style={{ color: filter === value ? '#fff' : c.text, fontWeight: '600' }}>{value}</Text>
+                  <Text style={{ color: filter === value ? c.accentText : c.text, fontWeight: '600' }}>{value}</Text>
                 </Pressable>
               ))}
             </ScrollView>
