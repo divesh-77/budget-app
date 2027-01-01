@@ -1,3 +1,4 @@
+import {SecurityPanel} from '../components/AppLock';
 import { BackupPanel } from '../components/BackupPanel';
 import { PressButton as Pressable } from '../components/AnimatedUI';
 import { Appearance } from '../components/Appearance';
@@ -8,7 +9,7 @@ import {useBudgetData} from '../hooks/useBudgetData';
 import {stale} from '../utils/rates';
 import {initialAccounts} from "../utils/accounts";
 import { useState } from 'react';
-import { Alert, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, Alert, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CURRENCIES, DEFAULT_PREFERENCES, LANDING_PAGES } from '../constants/preferences';
 import { buildDefaultCategories } from '../storage/budgetStorage';
@@ -16,6 +17,7 @@ import { cancelAllNotifications } from '../services/notifications';
 import { THEME_PRESETS } from '../theme/theme';
 const PAGES = {
   appearance: 'Appearance',
+  security:'App lock',
   backup: 'Backup and restore',
   landingPage: 'Default landing page',
   amounts: 'Amount visibility',
@@ -59,6 +61,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         </Pressable>
         <Text style={[text, styles.title]}>{PAGES[page]}</Text>
         {page === 'appearance' && <Appearance c={data} preferences={preferences} update={updatePreferences} confirmDelete={confirmDelete} />}
+        {page === 'security' && Platform.OS!=='web' && <SecurityPanel c={data}/>}
         {page === 'backup' && <BackupPanel c={data} />}
         {page === 'landingPage' && (
           <SettingsGroup title="OPEN THE APP TO" c={data}>
@@ -287,6 +290,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         <SettingRow icon="⌁" title="Exchange rates" detail="Daily quotes and overrides" value={stale(preferences)?"Stale":"Daily"} onPress={() => openPage('exchangeRates')} c={data} last />
       </SettingsGroup>
       <SettingsGroup title="DATA & PRIVACY" c={data}>
+        {Platform.OS!=='web' && <SettingRow icon="◈" title="App lock" detail="Device authentication and timeout" onPress={()=>openPage('security')} c={data}/>}
         <SettingRow icon="⇅" title="Backup and restore" detail="Local JSON and CSV files" onPress={()=>openPage('backup')} c={data} />
         <SettingRow icon="⌕" title="Category rules" detail="Review automatic categorization" value={`${(data.rules || []).length}`} onPress={() => openPage('rules')} c={data} />
         <SettingRow icon="!" title="Reset all data" detail="Remove saved budgets and transactions" value="" onPress={() => confirmDelete(() => {

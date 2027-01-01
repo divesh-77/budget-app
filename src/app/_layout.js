@@ -1,5 +1,7 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AppLock } from '../components/AppLock';
 import '../styles/tabs.css';
-import {StatusBar} from 'expo-status-bar';
+import { StatusBar } from 'expo-status-bar';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 import { BudgetDataProvider, useBudgetData } from '../hooks/useBudgetData';
@@ -15,14 +17,19 @@ function AppTabs() {
   return (
     <MotionProvider
       animationsEnabled={preferences.animationsEnabled !== false}
-      hapticsEnabled={preferences.hapticsEnabled === true}>
-      <StatusBar style={theme.dark?"light":"dark"}/>
+      hapticsEnabled={preferences.hapticsEnabled === true}
+    >
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <NativeTabs
         disableTransparentOnScrollEdge
         indicatorColor={theme.soft}
-        labelStyle={{default:{color:theme.muted},selected:{color:theme.accent}}}
+        labelStyle={{
+          default: { color: theme.muted },
+          selected: { color: theme.accent },
+        }}
         tintColor={theme.accent}
-        backgroundColor={theme.card}>
+        backgroundColor={theme.card}
+      >
         <NativeTabs.Trigger name="(home)">
           <NativeTabs.Trigger.Icon sf="house.fill" />
           <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
@@ -50,8 +57,12 @@ function AppTabs() {
 
 export default function Layout() {
   return (
-    <BudgetDataProvider>
-      <AppTabs />
-    </BudgetDataProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <BudgetDataProvider>
+        <AppLock>
+          <AppTabs />
+        </AppLock>
+      </BudgetDataProvider>
+    </GestureHandlerRootView>
   );
 }

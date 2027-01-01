@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const TYPES = { DATE: 'date', MONTHLY: 'monthly', YEARLY: 'yearly' };
+import { buildNotificationTrigger as buildTrigger } from '../src/utils/triggers.js';
+import {readTimeout,mustLock} from '../src/utils/security.js';
 
-function buildTrigger(date, repeat) {
-  const target = date instanceof Date ? date : new Date(date);
-  const time = { hour: target.getHours(), minute: target.getMinutes() };
-  if (repeat === 'once') return { type: TYPES.DATE, date: target };
-  if (repeat === 'monthly') return { type: TYPES.MONTHLY, day: Math.min(target.getDate(), 28), ...time };
-  return { type: TYPES.YEARLY, month: target.getMonth(), day: target.getDate(), ...time };
-}
+test('lock is opt-in and checks background, timeout and corrupted settings',()=>{
+ assert.equal(readTimeout(null),null);
+ assert.throws(()=>readTimeout('wrong'));
+ assert.equal(mustLock(null,0,1000000,true),false);
+ assert.equal(mustLock(5,0,100,true),true);
+ assert.equal(mustLock(1,0,59999),false);
+ assert.equal(mustLock(1,0,60000),true);
+});
 
 test('yearly trigger uses 0-indexed month for January and December', () => {
   const jan = buildTrigger(new Date(2027, 0, 15, 9, 30), 'yearly');

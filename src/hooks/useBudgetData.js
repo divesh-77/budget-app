@@ -7,6 +7,7 @@ import { createWriter } from '../utils/writeQueue';
 const BudgetDataContext = createContext(null);
 
 export function BudgetDataProvider({ children }) {
+  const [loadFailed,setLoadFailed]=useState(false);
   const [data, setData] = useState(null);
   const dataRef = useRef(null);
 
@@ -22,6 +23,7 @@ export function BudgetDataProvider({ children }) {
       .catch(error => {
         console.error('Could not load saved budget data', error);
         if (active) {
+          setLoadFailed(true);
           Alert.alert(
             'Could not load your data',
             'Your saved data was not replaced. Try closing and reopening the app.'
@@ -85,7 +87,7 @@ export function BudgetDataProvider({ children }) {
     const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh()});
     return ()=>{clearTimeout(startup);sub.remove()};
   },[ready,refresh]);
-  const value = useMemo(() => ({ data, save, persist, setTheme, refresh, rateStatus }), [data, save, persist, setTheme, refresh, rateStatus]);
+  const value = useMemo(() => ({ data, loadFailed, save, persist, setTheme, refresh, rateStatus }), [data, loadFailed, save, persist, setTheme, refresh, rateStatus]);
   return <BudgetDataContext.Provider value={value}>{children}</BudgetDataContext.Provider>;
 }
 

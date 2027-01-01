@@ -38,12 +38,18 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow $(PRODUCT_NAME) to use your photos for your profile picture.",
-          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera for your profile picture.",
+          "photosPermission": "Allow $(PRODUCT_NAME) to use your photos for your profile picture and transaction receipts.",
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera for your profile picture and transaction receipts.",
           "microphonePermission": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock your private Budget records with Face ID."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
