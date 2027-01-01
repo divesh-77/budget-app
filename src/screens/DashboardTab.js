@@ -1,3 +1,5 @@
+import {router} from 'expo-router';
+import {balances} from '../utils/accounts';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Grow, Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
@@ -35,6 +37,9 @@ export function DashboardTab({
         <Text style={[text, { fontSize: 21, fontWeight: '700' }]}>{greeting}</Text>
         <Text style={[text, styles.secondary]}>A clear view of your money this month.</Text>
       </View>
+      <Tap style={card} onPress={()=>router.push('/accounts')}>
+        <Text style={text}>Accounts  ›</Text><Text style={[s.title,{color:c.text}]}>{money(balances(data).combined)}</Text>
+      </Tap>
       <Tap style={[card, styles.hero]} onPress={() => open('budget')}>
         <View style={s.between}>
           <Text style={[text, styles.label]}>MONTHLY BUDGET</Text>

@@ -1,3 +1,4 @@
+import { AccountPicker } from './AccountPicker';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
@@ -22,7 +23,7 @@ const FORM_TITLES = {
 };
 
 export function EntryModal({
-  form,
+  accounts,accountId,setAccountId,form,
   setForm,
   c,
   text,
@@ -207,6 +208,7 @@ export function EntryModal({
               )}
               {(form?.kind === 'expense' || form?.kind === 'income') && (
                 <>
+                  <AccountPicker accounts={accounts} value={accountId} onChange={change(setAccountId)} c={c}/>
                   <PaymentMethodPicker value={paymentMethod} onChange={change(setPaymentMethod)} c={c} />
                   <TextInput
                     style={[s.input, { backgroundColor: c.soft, color: c.text }]}

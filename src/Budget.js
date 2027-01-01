@@ -40,6 +40,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const [splitCat, setSplitCat] = useState(null);
   const [splitAmount, setSplitAmount] = useState('');
   const [fav, setFav] = useState(false);
+  const [accountId,setAccountId]=useState('');
   const [paymentMethod, setPaymentMethod] = useState('Cash');
   const [manualCategorySelected, setManualCategorySelected] = useState(false);
   const [due, setDue] = useState(new Date());
@@ -100,6 +101,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const card = [s.card, { backgroundColor: c.card }];
 
   const open = (kind, goal) => {
+    setAccountId(data.defaultAccount);
     setAmount('');
     setName('');
     setCat(getDefaultExpenseCategory(CATS));
@@ -123,6 +125,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const openTransaction = transaction => setSelectedTransaction(transaction);
   const editTransaction = transaction => {
     setSelectedTransaction(null);
+    setAccountId(transaction.accountId);
     setMerchant(transaction.merchant || '');
     setAmount(String(Math.round(fromBaseCurrency(
       transaction.amount,
@@ -236,7 +239,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           note,
           date: entryDate.toISOString(),
           merchant: editedMerchant || null,
-          paymentMethod,
+          paymentMethod, accountId,
         }),
         ...(editedMerchant && { recentMerchants: [editedMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
       });
@@ -250,7 +253,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
         manualOverride: manualCategorySelected,
       });
       const transactionMerchant = kind === 'expense' ? merchant.trim() : '';
-      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
+      const base = { accountId,type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
@@ -259,7 +262,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       const favorites = data.favorites || [];
       save({
         items: [...added, ...data.items],
-        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
+        favorites: fav ? [...favorites, { accountId,id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
         ...(transactionMerchant && { recentMerchants: [transactionMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== transactionMerchant.toLowerCase())].slice(0, 6) }),
       });
     }
@@ -276,7 +279,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       <View style={{ flex: 1, gap: 3 }}>
         <Text numberOfLines={1} style={[text, { fontWeight: '600' }]}>{ICONS[i.category]}  {i.merchant || i.category}</Text>
         <Text numberOfLines={1} style={[text, { opacity: 0.65, fontSize: 12 }]}>
-          {[i.merchant ? i.category : i.note, new Date(i.date).toLocaleDateString()].filter(Boolean).join(' · ')}
+          {[data.accounts.find(a=>a.id===i.accountId)?.name, i.merchant ? i.category : i.note, new Date(i.date).toLocaleDateString()].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
@@ -284,7 +287,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   );
 
   const logFavorite = f => {
-    const item = { ...f, id: Date.now().toString(), date: new Date().toISOString() };
+    const item = { ...f, accountId:data.accounts.some(a=>a.id===f.accountId&&!a.archived)?f.accountId:data.defaultAccount, id: Date.now().toString(), date: new Date().toISOString() };
     save({
       items: [item, ...data.items],
       ...(item.merchant && { recentMerchants: [item.merchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== item.merchant.toLowerCase())].slice(0, 6) }),
@@ -330,7 +333,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       save({ bills: bills.filter(x => x.id !== b.id) });
     });
 
-  const logBnplPayment = (planId, amountLkr) => {
+  const logBnplPayment = (planId, amountLkr, accountId) => {
     const plan = (data.bnplPlans || []).find(item => item.id === planId);
     if (!plan) return Alert.alert('Plan not found', 'Refresh the Plan screen and try again.');
     const outstanding = (plan.schedule || []).reduce(
@@ -349,7 +352,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       amount: amountLkr,
       note: `${plan.provider} installment payment`,
       date: new Date().toISOString(),
-      paymentMethod: 'Cash',
+      accountId, paymentMethod: 'Cash',
     };
     save(current => ({
       ...current,
@@ -360,7 +363,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
     }));
   };
 
-  const logSubscriptionPayment = subscriptionId => {
+  const logSubscriptionPayment = (subscriptionId,accountId) => {
     const subscription = (data.subscriptions || []).find(item => item.id === subscriptionId);
     if (!subscription || subscription.status !== 'active') return;
     const billingDate = new Date(subscription.nextBillingDate || Date.now());
@@ -391,7 +394,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       amount: amountLkr,
       note: `${subscription.name} subscription payment`,
       date: new Date().toISOString(),
-      paymentMethod: 'Cash',
+      accountId, paymentMethod: 'Cash',
       subscriptionPaymentKey: billingKey,
     };
     save(current => {
@@ -455,7 +458,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           {tab === 'Home' && <Profile data={{ ...data, dark }} c={c} onSave={persist} />}
         </View>
         {tab === 'History' ? (
-          <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
+          <TransactionsTab deleteTransaction={deleteTransaction} data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
         ) : (
           <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
             <Slide key={tab}>
@@ -482,7 +485,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
         {(tab === 'Home' || tab === 'History') && (
           <FloatingActionMenu c={c} feedback={feedback} undo={undoDelete} onAction={kind => open(kind)} />
         )}
-        <EntryModal key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
+        <EntryModal accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </SafeAreaView>
   );
 }

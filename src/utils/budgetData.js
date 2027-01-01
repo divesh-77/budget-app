@@ -1,3 +1,4 @@
+import { initialAccounts } from './accounts.js';
 import { BUDGET_STORAGE_KEY, CATEGORY_PRESETS, STORAGE_VERSION } from '../constants/budget.js';
 import { DEFAULT_PREFERENCES } from '../constants/preferences.js';
 import { migratePreferences } from './preferences.js';
@@ -18,6 +19,7 @@ export function buildDefaultCategories() {
 }
 
 export const defaultBudgetData = {
+  ...initialAccounts(),
   version: STORAGE_VERSION,
   budget: 0,
   items: [],
@@ -48,6 +50,7 @@ export function migrateBudgetData(raw) {
   data.categories = hasSavedCategories ? raw.categories : buildDefaultCategories();
 
   for (const key of [
+    'accounts','adjustments','transfers',
     'items',
     'goals',
     'bnplPlans',
@@ -61,6 +64,7 @@ export function migrateBudgetData(raw) {
     }
   }
 
+  data.items = data.items.map(item => item.accountId ? item : {...item,accountId:'legacy'});
   data.version = STORAGE_VERSION;
   return data;
 }

@@ -1,3 +1,4 @@
+import { AccountPicker } from './AccountPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -21,6 +22,8 @@ export function CommitmentManager({
   logSubscriptionPayment,
   logBnplPayment,
 }) {
+  const [chosen,chooseAccount]=useState(null);
+  const accountId=data.accounts.some(a=>a.id===chosen&&!a.archived)?chosen:data.defaultAccount;
   const sheetRef = useRef(null);
   const dirtyRef = useRef(false);
   const [formType, setFormType] = useState(null);
@@ -138,7 +141,7 @@ export function CommitmentManager({
             category: 'Buy Now, Pay Later',
             subcategory: provider,
             merchant: name.trim() || provider,
-            amount: downLkr,
+            accountId,amount: downLkr,
             note: `${provider} down payment`,
             date: new Date().toISOString(),
             paymentMethod: 'Cash',
@@ -167,7 +170,7 @@ export function CommitmentManager({
         save(current => ({ ...current, subscriptions: [subscription, ...(current.subscriptions || [])] }));
       } else if (formType === 'payment' && selectedPlan) {
         const payment = toBaseCurrency(value, preferences);
-        logBnplPayment(selectedPlan.id, payment);
+        logBnplPayment(selectedPlan.id, payment,accountId);
       }
       clearDirty();
       setFormType(null);
@@ -188,6 +191,7 @@ export function CommitmentManager({
     <>
       <View style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
         <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{heading}</Text>
+        <AccountPicker accounts={data.accounts} value={accountId} onChange={chooseAccount} c={c} label="Pay from"/>
         {kind === 'bnpl' ? (
           <>
             <SummaryLine label="Outstanding" value={money(bnplSummary.outstanding)} c={c} />
@@ -261,7 +265,7 @@ export function CommitmentManager({
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {subscription.status === 'active' && (
-                <Action label="Log payment" c={c} onPress={() => logSubscriptionPayment(subscription.id)} />
+                <Action label="Log payment" c={c} onPress={() => logSubscriptionPayment(subscription.id,accountId)} />
               )}
               <Action
                 label={subscription.status === 'active' ? 'Pause' : 'Resume'}
@@ -323,6 +327,7 @@ export function CommitmentManager({
               <View style={{ width: 44 }} />
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 44, gap: 14 }}>
+              {kind==='bnpl' && <AccountPicker accounts={data.accounts} value={accountId} onChange={chooseAccount} c={c} label="Pay from"/>}
               {formType === 'bnpl' && (
                 <>
                   <ChoiceList label="Provider" options={BNPL_PROVIDERS.map(item => item.name)} value={provider} onChange={markDirty(setProvider)} c={c} />

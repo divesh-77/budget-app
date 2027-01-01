@@ -1,3 +1,4 @@
+import {initialAccounts} from "../utils/accounts";
 import { useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -470,7 +471,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
           save({
             profile: null,
             budget: 0,
-            items: [],
+            ...initialAccounts(), items: [],
             goals: [],
             limits: {},
             favorites: [],

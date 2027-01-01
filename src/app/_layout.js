@@ -18,7 +18,7 @@ function AppTabs() {
         disableTransparentOnScrollEdge
         tintColor={theme.accent}
         backgroundColor={theme.card}>
-        <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger name="(home)">
           <NativeTabs.Trigger.Icon sf="house.fill" />
           <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>

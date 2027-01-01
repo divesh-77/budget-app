@@ -17,7 +17,7 @@ const DEFAULT_FILTERS = {
   sort: 'newest',
 };
 
-export function TransactionsTab({
+export function TransactionsTab({deleteTransaction,
   data,
   c,
   text,
@@ -150,7 +150,7 @@ export function TransactionsTab({
                   save({ items: data.items.map(transaction => (transaction.id === item.id ? { ...transaction, checked: true } : transaction)) })
                 )}
                 {chip('Delete copy', true, () =>
-                  save({ items: data.items.filter(transaction => transaction.id !== item.id) })
+                  deleteTransaction(item)
                 )}
               </View>
             </View>
