@@ -139,7 +139,7 @@ export function Toggle({ c, label, value, change, notification }) {
         if (Platform.OS === 'android')
           await Notifications.setNotificationChannelAsync('plan', {
             name: 'Plan',
-            importance: Notifications.AndroidImportance.DEFAULT,
+            importance: 3, // AndroidImportance.DEFAULT
           });
         if (!(await Notifications.requestPermissionsAsync()).granted)
           throw Error('Enable notifications in device settings.');
