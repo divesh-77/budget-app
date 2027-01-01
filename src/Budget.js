@@ -42,7 +42,7 @@ export default function Budget({ tab }) {
   const [fav, setFav] = useState(false);
   const [due, setDue] = useState(new Date());
   const [repeat, setRepeat] = useState('monthly');
-  const [view, setView] = useState('Goals');
+  const [view, setView] = useState('Overview');
   const [page, setPage] = useState('Limits');
   const [cut, setCut] = useState('');
   const [extra, setExtra] = useState('');
@@ -68,7 +68,7 @@ export default function Budget({ tab }) {
   useEffect(() => {
     if (!data || tab !== 'Home' || landingPageApplied.current) return;
     landingPageApplied.current = true;
-    const routes = { History: '/history', Budgets: '/budgets', Goals: '/goals' };
+    const routes = { History: '/history', Budgets: '/budgets', Plan: '/goals' };
     if (routes[data.preferences?.landingPage]) router.replace(routes[data.preferences.landingPage]);
   }, [data, tab]);
 
@@ -340,7 +340,7 @@ export default function Budget({ tab }) {
             {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} chip={chip} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} />}
             {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
-            {tab === 'Goals' && <GoalsTab data={data} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
+            {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
             {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
           </Slide>
         </ScrollView>

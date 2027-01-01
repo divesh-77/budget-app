@@ -1,9 +1,27 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Tap } from '../components/AnimatedUI';
-import { budgetStyles as s } from '../styles/budgetStyles';
+
+const FEATURES = [
+  {
+    name: 'Goals',
+    icon: '◎',
+    description: 'Save toward what matters',
+  },
+  {
+    name: 'Bills',
+    icon: '▤',
+    description: 'Stay ahead of upcoming costs',
+  },
+  {
+    name: 'Debts',
+    icon: '↘',
+    description: 'Track what you still owe',
+  },
+];
 
 export function GoalsTab({
   data,
+  c,
   text,
   card,
   view,
@@ -15,6 +33,7 @@ export function GoalsTab({
   removeBill,
   money,
   green,
+  accent,
   chip,
   row,
   bar,
@@ -22,25 +41,71 @@ export function GoalsTab({
   confirmDelete,
   save,
 }) {
+  const goals = data.goals || [];
+  const debts = data.debts || [];
+  const saved = goals.reduce((total, goal) => total + Number(goal.saved || 0), 0);
+  const target = goals.reduce((total, goal) => total + Number(goal.target || 0), 0);
+  const debtRemaining = debts.reduce((total, debt) => total + debt.total - debt.paid, 0);
+
+  if (view === 'Overview') {
+    return (
+      <>
+        <View style={styles.intro}>
+          <Text style={[text, styles.overviewTitle]}>Plan with intention</Text>
+          <Text style={[text, styles.description]}>Your goals, regular bills, and debt in one calm place.</Text>
+        </View>
+        {FEATURES.map(feature => (
+          <PlanFeatureCard
+            key={feature.name}
+            feature={feature}
+            metric={feature.name === 'Goals'
+              ? `${money(saved)} saved`
+              : feature.name === 'Bills'
+                ? `${money(monthly + yearly / 12)} / month`
+                : `${money(debtRemaining)} remaining`}
+            count={feature.name === 'Goals' ? goals.length : feature.name === 'Bills' ? bills.length : debts.length}
+            c={c}
+            accent={accent}
+            onPress={() => setView(feature.name)}
+          />
+        ))}
+        {goals.length > 0 && (
+          <View style={card}>
+            {row('Goal progress', `${money(saved)} / ${money(target)}`)}
+            {bar(target > 0 ? saved / target : 0, green)}
+          </View>
+        )}
+        <View style={styles.quickAction}>
+          {chip('+ New goal', true, () => open('goal'))}
+        </View>
+      </>
+    );
+  }
+
   return (
     <>
-      <View style={s.wrap}>
-        {['Goals', 'Bills', 'Debts'].map(v => chip(v, view === v, () => setView(v)))}
+      <View style={styles.subpageHeader}>
+        <Pressable accessibilityRole="button" onPress={() => setView('Overview')} hitSlop={10}>
+          <Text style={{ color: accent, fontSize: 16, fontWeight: '600' }}>‹  Plan</Text>
+        </Pressable>
+        <Text style={[text, { fontSize: 19, fontWeight: '700' }]}>{view}</Text>
+        <View style={{ width: 48 }} />
       </View>
       {view === 'Goals' && (
         <>
           {chip('+ New goal', true, () => open('goal'))}
-          {data.goals.map(g => (
+          {goals.length === 0 && <EmptyState text={text} c={c} message="Create a goal to start setting money aside." />}
+          {goals.map(goal => (
             <Tap
-              key={g.id}
+              key={goal.id}
               style={card}
-              onPress={() => open('deposit', g.id)}
-              onLongPress={() => confirmDelete(() => save({ goals: data.goals.filter(x => x.id !== g.id) }))}>
-              {row(g.name, `${money(g.saved)} / ${money(g.target)}`)}
-              {bar(g.target > 0 ? g.saved / g.target : 0, green)}
+              onPress={() => open('deposit', goal.id)}
+              onLongPress={() => confirmDelete(() => save({ goals: goals.filter(item => item.id !== goal.id) }))}>
+              {row(goal.name, `${money(goal.saved)} / ${money(goal.target)}`)}
+              {bar(goal.target > 0 ? goal.saved / goal.target : 0, green)}
             </Tap>
           ))}
-          <Text style={text}>Tap a goal to add money. Press and hold to delete.</Text>
+          {goals.length > 0 && <Text style={[text, styles.hint]}>Tap a goal to add money. Press and hold to delete.</Text>}
         </>
       )}
       {view === 'Bills' && (
@@ -52,12 +117,13 @@ export function GoalsTab({
             {row('Set aside for yearly', money(yearly / 12))}
           </View>
           {chip('+ New bill', true, () => open('bill'))}
-          {bills.map(b => (
-            <Tap key={b.id} style={card} onLongPress={() => removeBill(b)}>
-              {row(b.name, money(b.amount))}
+          {bills.length === 0 && <EmptyState text={text} c={c} message="Add a recurring payment to keep your monthly plan complete." />}
+          {bills.map(bill => (
+            <Tap key={bill.id} style={card} onLongPress={() => removeBill(bill)}>
+              {row(bill.name, money(bill.amount))}
               <Text style={text}>
-                {when(b)}
-                {b.notice ? '  🔔' : ''}
+                {when(bill)}
+                {bill.notice ? '  🔔' : ''}
               </Text>
             </Tap>
           ))}
@@ -66,19 +132,61 @@ export function GoalsTab({
       {view === 'Debts' && (
         <>
           {chip('+ New debt', true, () => open('debt'))}
-          {(data.debts || []).map(d => (
+          {debts.length === 0 && <EmptyState text={text} c={c} message="Add a debt to track your payoff progress." />}
+          {debts.map(debt => (
             <Tap
-              key={d.id}
+              key={debt.id}
               style={card}
-              onPress={() => open('pay', d.id)}
-              onLongPress={() => confirmDelete(() => save({ debts: data.debts.filter(x => x.id !== d.id) }))}>
-              {row(d.name, `${money(d.total - d.paid)} left`)}
-              {bar(d.total > 0 ? d.paid / d.total : 0, green)}
+              onPress={() => open('pay', debt.id)}
+              onLongPress={() => confirmDelete(() => save({ debts: debts.filter(item => item.id !== debt.id) }))}>
+              {row(debt.name, `${money(debt.total - debt.paid)} left`)}
+              {bar(debt.total > 0 ? debt.paid / debt.total : 0, green)}
             </Tap>
           ))}
-          <Text style={text}>Tap a debt to record a payment.</Text>
+          {debts.length > 0 && <Text style={[text, styles.hint]}>Tap a debt to record a payment.</Text>}
         </>
       )}
     </>
   );
 }
+
+function PlanFeatureCard({ feature, metric, count, c, accent, onPress }) {
+  return (
+    <Tap onPress={onPress} style={[styles.featureCard, { backgroundColor: c.card }]}>
+      <View style={[styles.featureIcon, { backgroundColor: c.soft }]}>
+        <Text style={{ color: accent, fontSize: 22, fontWeight: '700' }}>{feature.icon}</Text>
+      </View>
+      <View style={styles.featureCopy}>
+        <View style={styles.featureTitleRow}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{feature.name}</Text>
+          <Text style={{ color: c.text, opacity: 0.6, fontSize: 12 }}>{count}</Text>
+        </View>
+        <Text style={{ color: c.text, opacity: 0.68, fontSize: 13 }}>{feature.description}</Text>
+        <Text style={{ color: accent, fontWeight: '600', marginTop: 4 }}>{metric}</Text>
+      </View>
+      <Text style={{ color: c.text, opacity: 0.45, fontSize: 22 }}>›</Text>
+    </Tap>
+  );
+}
+
+function EmptyState({ text, c, message }) {
+  return (
+    <View style={[styles.empty, { backgroundColor: c.card }]}>
+      <Text style={[text, { opacity: 0.68, lineHeight: 20 }]}>{message}</Text>
+    </View>
+  );
+}
+
+const styles = {
+  intro: { gap: 5, marginBottom: 4 },
+  overviewTitle: { fontSize: 20, fontWeight: '700' },
+  description: { fontSize: 14, lineHeight: 20, opacity: 0.68 },
+  featureCard: { minHeight: 102, borderRadius: 19, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 13 },
+  featureIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  featureCopy: { flex: 1, gap: 4 },
+  featureTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  quickAction: { alignItems: 'flex-start' },
+  subpageHeader: { minHeight: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  hint: { fontSize: 13, opacity: 0.68 },
+  empty: { minHeight: 70, justifyContent: 'center', padding: 16, borderRadius: 16 },
+};

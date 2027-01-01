@@ -23,6 +23,7 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
   const requestedCurrency = preferences.defaultCurrency;
   const defaultCurrency = exchangeRates[requestedCurrency] ? requestedCurrency : CURRENCY.code;
   const legacyAppearance = hasStoredData ? (legacyDark ? 'dark' : 'light') : 'system';
+  const requestedLandingPage = preferences.landingPage === 'Goals' ? 'Plan' : preferences.landingPage;
 
   return {
     ...DEFAULT_PREFERENCES,
@@ -33,8 +34,8 @@ export function migratePreferences(stored, legacyDark, hasStoredData) {
     accentColor: ACCENT_COLORS.some(color => color.value === preferences.accentColor)
       ? preferences.accentColor
       : DEFAULT_PREFERENCES.accentColor,
-    landingPage: LANDING_PAGES.includes(preferences.landingPage)
-      ? preferences.landingPage
+    landingPage: LANDING_PAGES.includes(requestedLandingPage)
+      ? requestedLandingPage
       : DEFAULT_PREFERENCES.landingPage,
     transactionLayout: ['comfortable', 'compact'].includes(preferences.transactionLayout)
       ? preferences.transactionLayout

@@ -32,4 +32,4 @@ export const DEFAULT_PREFERENCES = {
   exchangeRates: { LKR: 1 },
 };
 
-export const LANDING_PAGES = ['Home', 'History', 'Budgets', 'Goals'];
+export const LANDING_PAGES = ['Home', 'History', 'Budgets', 'Plan'];

@@ -6,10 +6,12 @@ import { migratePreferences } from '../src/utils/preferences.js';
 test('preference migration preserves a legacy theme and defaults new installs to system appearance', () => {
   const migrated = migratePreferences(undefined, true, true);
   const fresh = migratePreferences(undefined, false, false);
+  const oldLandingPage = migratePreferences({ landingPage: 'Goals' }, false, true);
 
   assert.equal(migrated.appearance, 'dark');
   assert.equal(migrated.defaultCurrency, 'LKR');
   assert.equal(fresh.appearance, 'system');
+  assert.equal(oldLandingPage.landingPage, 'Plan');
 });
 
 test('manual currency rates convert new entries and format saved LKR amounts', () => {
