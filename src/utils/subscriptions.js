@@ -1,4 +1,4 @@
-import { DEFAULT_EXCHANGE_RATES } from '../data/subscriptions';
+import { DEFAULT_EXCHANGE_RATES } from '../data/subscriptions.js';
 
 export function toLkrAmount(amount, currency = 'LKR', rates = DEFAULT_EXCHANGE_RATES) {
   const rate = rates[currency] || 1;
