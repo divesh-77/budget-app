@@ -9,3 +9,9 @@ export function restore(current, pending, now = Date.now()) {
   items.splice(Math.max(0, pending.index), 0, pending.item);
   return { ...current, items };
 }
+
+// Android NativeTabs already wraps the whole scene in a bottom SafeAreaView.
+// On iOS the provider inside each tab reports its own unobscured edge.
+export function floatingBottom(platform, bottomInset) {
+  return 14 + (platform === 'android' ? 0 : bottomInset);
+}

@@ -1,3 +1,4 @@
+import {floatingBottom} from '../utils/feedback';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from './MotionPreferences';
@@ -7,7 +8,7 @@ import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
 import { MotionPressable, Slide } from './AnimatedUI';
 
 export function FloatingActionMenu({ c, feedback, undo, onAction }) {
-  const bottom = useSafeAreaInsets().bottom + (Platform.OS === 'ios' ? 64 : 16);
+  const bottom = floatingBottom(Platform.OS, useSafeAreaInsets().bottom);
   const reduced = useReduceMotion();
   const [last, setLast] = useState(null);
   const progress = useSharedValue(0);
