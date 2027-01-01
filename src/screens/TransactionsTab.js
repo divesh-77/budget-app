@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { groupCategories } from '../utils/categories';
+import { groupTransactionsByDate } from '../utils/transactions';
 
 const DEFAULT_FILTERS = {
+  search: '',
   category: 'All',
+  type: 'All',
   startDate: '',
   endDate: '',
   minAmount: '',
@@ -49,9 +52,29 @@ export function TransactionsTab({
     setFiltersVisible(true);
   };
   const applyFilters = () => {
-    Object.entries(draftFilters).forEach(([key, value]) => {
-      if (key !== 'search' && key !== 'type') updateHistoryFilter(key, value);
-    });
+    const validDate = value => {
+      if (!value) return true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(draftFilters.startDate) || !validDate(draftFilters.endDate)) {
+      Alert.alert('Check the date range', 'Use valid dates in YYYY-MM-DD format.');
+      return;
+    }
+    if (draftFilters.startDate && draftFilters.endDate && draftFilters.startDate > draftFilters.endDate) {
+      Alert.alert('Check the date range', 'The end date must be on or after the start date.');
+      return;
+    }
+    const min = draftFilters.minAmount === '' ? null : Number(draftFilters.minAmount);
+    const max = draftFilters.maxAmount === '' ? null : Number(draftFilters.maxAmount);
+    if ((min !== null && (!Number.isFinite(min) || min < 0))
+      || (max !== null && (!Number.isFinite(max) || max < 0))
+      || (min !== null && max !== null && min > max)) {
+      Alert.alert('Check the amount range', 'Amounts must be zero or higher, and the maximum must not be below the minimum.');
+      return;
+    }
+    Object.entries(draftFilters).forEach(([key, value]) => updateHistoryFilter(key, value));
     setFiltersVisible(false);
   };
   const clearDraftFilters = () => setDraftFilters({ ...DEFAULT_FILTERS });
@@ -71,8 +94,9 @@ export function TransactionsTab({
       && `${historyFilters.minAmount || '…'} – ${historyFilters.maxAmount || '…'} ${currencyCode}`,
   ].filter(Boolean).join('  ·  ');
 
-  return (
-    <>
+  const sections = groupTransactionsByDate(filteredTransactions);
+  const listHeader = (
+    <View style={{ gap: 12 }}>
       <View style={s.between}>
         <View style={styles.sectionCopy}>
           <Text style={[text, { fontSize: 17, fontWeight: '700' }]}>Transactions</Text>
@@ -80,14 +104,21 @@ export function TransactionsTab({
         </View>
         {chip('Merchants', false, onBrowseMerchants)}
       </View>
-      <TextInput
-        accessibilityLabel="Search transactions"
-        style={[s.input, styles.search, { backgroundColor: c.card, color: c.text }]}
-        value={historyFilters.search}
-        onChangeText={value => updateHistoryFilter('search', value)}
-        placeholder="Search merchant, category or note"
-        placeholderTextColor={c.muted}
-      />
+      <View style={[s.between, { gap: 8 }]}>
+        <TextInput
+          accessibilityLabel="Search transactions"
+          style={[s.input, styles.search, { flex: 1, backgroundColor: c.card, color: c.text }]}
+          value={historyFilters.search}
+          onChangeText={value => updateHistoryFilter('search', value)}
+          placeholder="Search merchant, category or note"
+          placeholderTextColor={c.muted}
+        />
+        {!!historyFilters.search && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear transaction search" onPress={() => updateHistoryFilter('search', '')} hitSlop={8}>
+            <Text style={{ color: c.accent, fontWeight: '600' }}>Clear</Text>
+          </Pressable>
+        )}
+      </View>
       <View style={s.between}>
         <View style={s.wrap}>
           {['All', 'expense', 'income'].map(type =>
@@ -125,17 +156,39 @@ export function TransactionsTab({
           ))}
         </View>
       )}
-      {filteredTransactions.length === 0 ? (
-        <View style={card}>
-          <Text style={[text, styles.emptyTitle]}>
-            {data.items.length === 0 ? 'Your transactions will appear here' : 'No transactions match these filters'}
-          </Text>
-          <Text style={[text, styles.secondary]}>
-            {data.items.length === 0 ? 'Add an expense or income to start building your history.' : 'Try adjusting or clearing your filters.'}
-          </Text>
-        </View>
-      ) : filteredTransactions.map(entry)}
+    </View>
+  );
 
+  return (
+    <>
+      <SectionList
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 160, gap: 10 }}
+        sections={sections}
+        extraData={data}
+        keyExtractor={item => String(item.id)}
+        renderItem={({ item }) => entry(item)}
+        renderSectionHeader={({ section }) => (
+          <View style={[styles.dayHeader, { backgroundColor: c.bg }]}>
+            <Text style={{ color: c.text, fontWeight: '700' }}>{section.title}</Text>
+            <Text style={{ color: c.muted, fontSize: 12 }}>
+              Spent {money(section.expenses)} · Income {money(section.income)}
+            </Text>
+          </View>
+        )}
+        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={(
+          <View style={[card, { marginTop: 8 }]}>
+            <Text style={[text, styles.emptyTitle]}>
+              {data.items.length === 0 ? 'Your transactions will appear here' : 'No transactions match these filters'}
+            </Text>
+            <Text style={[text, styles.secondary]}>
+              {data.items.length === 0 ? 'Add an expense or income to start building your history.' : 'Try adjusting or clearing your filters.'}
+            </Text>
+          </View>
+        )}
+      />
       <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
         <SafeAreaView style={[styles.filterScreen, { backgroundColor: c.bg }]}>
           <View style={styles.filterHeader}>
@@ -239,6 +292,7 @@ const styles = {
   duplicateNotice: { gap: 12 },
   duplicateCard: { gap: 8 },
   emptyTitle: { fontWeight: '700', marginBottom: 4 },
+  dayHeader: { minHeight: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 7 },
   filterScreen: { flex: 1 },
   filterHeader: { minHeight: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20 },
   filterContent: { padding: 20, paddingBottom: 48, gap: 15 },

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { MerchantPicker } from './MerchantPicker';
@@ -62,21 +63,65 @@ export function EntryModal({
   onAddCustomMerchant,
   onBrowseMerchants,
 }) {
+  const sheetRef = useRef(null);
+  const visible = Boolean(form);
+  const [dirty, setDirty] = useState(false);
   const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
   const [splitCategoryPickerVisible, setSplitCategoryPickerVisible] = useState(false);
+  const markDirty = () => setDirty(true);
+  const change = setter => value => {
+    markDirty();
+    setter(value);
+  };
+  const selectChip = (label, selected, onPress) =>
+    chip(label, selected, () => {
+      markDirty();
+      onPress();
+    });
+  const closeForm = () => {
+    if (!dirty) {
+      setForm(null);
+      return;
+    }
+    Alert.alert('Discard changes?', 'Your unsaved entry details will be lost.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => { setDirty(false); setForm(null); } },
+    ]);
+  };
+
+  useEffect(() => {
+    if (visible) sheetRef.current?.present();
+    else sheetRef.current?.dismiss();
+  }, [visible]);
 
   return (
-    <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
-      <KeyboardAvoidingView behavior="padding" style={s.shade}>
+    <>
+      <BottomSheetModal
+        ref={sheetRef}
+        snapPoints={['65%', '92%']}
+        enablePanDownToClose
+        onDismiss={() => {
+          if (!visible) return;
+          if (!dirty) {
+            setForm(null);
+            return;
+          }
+          Alert.alert('Discard changes?', 'Your unsaved entry details will be lost.', [
+            { text: 'Keep editing', style: 'cancel', onPress: () => sheetRef.current?.present() },
+            { text: 'Discard', style: 'destructive', onPress: () => { setDirty(false); setForm(null); } },
+          ]);
+        }}>
+        <BottomSheetView style={{ flex: 1, backgroundColor: c.card }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
-          style={s.scroll}
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[s.sheet, { backgroundColor: c.card }]}>
+          contentContainerStyle={[s.sheet, { backgroundColor: c.card, paddingBottom: 44 }]}>
           <Text style={[text, s.center]}>{FORM_TITLES[form?.kind]}</Text>
           {(form?.kind === 'expense' || form?.kind === 'income') && (
             <View style={s.wrap}>
               {['expense', 'income'].map(k =>
-                chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () =>
+                selectChip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () =>
                   setForm(prev => ({ ...prev, kind: k }))
                 )
               )}
@@ -88,7 +133,7 @@ export function EntryModal({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose category, current ${cat}`}
-                onPress={() => setCategoryPickerVisible(true)}
+                onPress={() => { markDirty(); setCategoryPickerVisible(true); }}
                 style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
                 <Text style={[text, { fontWeight: '600' }]}>{cats[cat]?.icon || '🏷️'}  {cat}</Text>
                 <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
@@ -100,7 +145,7 @@ export function EntryModal({
               <Text style={text}>Subcategory</Text>
               <View style={s.wrap}>
                 {cats[cat].subcategories.map(value =>
-                  chip(value, subcategory === value, () =>
+                  selectChip(value, subcategory === value, () =>
                     setSubcategory(subcategory === value ? '' : value)
                   )
                 )}
@@ -114,7 +159,7 @@ export function EntryModal({
                 c={c}
                 text={text}
                 selectedMerchant={merchant}
-                onSelect={onSelectMerchant}
+                onSelect={value => { markDirty(); onSelectMerchant(value); }}
                 customMerchants={customMerchants}
                 recentMerchants={recentMerchants}
                 favoriteMerchants={favoriteMerchants}
@@ -127,7 +172,7 @@ export function EntryModal({
             <TextInput
               style={[s.input, { backgroundColor: c.soft, color: c.text }]}
               value={name}
-              onChangeText={setName}
+              onChangeText={change(setName)}
               placeholder="Name"
               placeholderTextColor={c.muted}
             />
@@ -136,7 +181,7 @@ export function EntryModal({
             <TextInput
               style={[s.input, { backgroundColor: c.soft, color: c.text }]}
               value={name}
-              onChangeText={setName}
+              onChangeText={change(setName)}
               placeholder="Word, e.g. uber"
               placeholderTextColor={c.muted}
             />
@@ -144,7 +189,7 @@ export function EntryModal({
             <TextInput
               style={[s.input, { backgroundColor: c.soft, color: c.text }]}
               value={amount}
-              onChangeText={setAmount}
+              onChangeText={change(setAmount)}
               keyboardType="decimal-pad"
               placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : `Amount (${currencyCode})`}
               placeholderTextColor={c.muted}
@@ -152,23 +197,16 @@ export function EntryModal({
           )}
           {(form?.kind === 'expense' || form?.kind === 'income') && (
             <>
-              <PaymentMethodPicker value={paymentMethod} onChange={setPaymentMethod} c={c} />
+              <PaymentMethodPicker value={paymentMethod} onChange={change(setPaymentMethod)} c={c} />
               <TextInput
                 style={[s.input, { backgroundColor: c.soft, color: c.text }]}
                 value={note}
-                onChangeText={setNote}
+                onChangeText={change(setNote)}
                 placeholder="Note (optional)"
                 placeholderTextColor={c.muted}
               />
-              <Text style={text}>Date and time</Text>
-              <DateTimePicker
-                value={entryDate}
-                mode="datetime"
-                display="spinner"
-                themeVariant={dark ? 'dark' : 'light'}
-                onChange={(event, date) => date && setEntryDate(date)}
-              />
-              {chip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
+              <DateTimeRows label="Date and time" value={entryDate} onChange={change(setEntryDate)} c={c} dark={dark} />
+              {selectChip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
             </>
           )}
           {form?.kind === 'expense' && (
@@ -176,14 +214,14 @@ export function EntryModal({
               <View style={[s.between, { marginTop: 2 }]}>
                 <Text style={text}>Split category (optional)</Text>
                 {splitCat && (
-                  <Pressable accessibilityRole="button" onPress={() => setSplitCat(null)}>
+                  <Pressable accessibilityRole="button" onPress={() => { markDirty(); setSplitCat(null); }}>
                     <Text style={{ color: c.negative, fontWeight: '600' }}>Remove</Text>
                   </Pressable>
                 )}
               </View>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setSplitCategoryPickerVisible(true)}
+                onPress={() => { markDirty(); setSplitCategoryPickerVisible(true); }}
                 style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
                 <Text style={text}>{splitCat ? `${cats[splitCat]?.icon || '🏷️'}  ${splitCat}` : 'Choose a category to split'}</Text>
                 <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
@@ -192,7 +230,7 @@ export function EntryModal({
                 <TextInput
                   style={[s.input, { backgroundColor: c.soft, color: c.text }]}
                   value={splitAmount}
-                  onChangeText={setSplitAmount}
+                  onChangeText={change(setSplitAmount)}
                   keyboardType="decimal-pad"
                   placeholder={`Amount for ${splitCat} (${currencyCode})`}
                   placeholderTextColor={c.muted}
@@ -204,23 +242,19 @@ export function EntryModal({
             <>
               <View style={s.wrap}>
                 {['once', 'monthly', 'yearly'].map(r =>
-                  chip(r[0].toUpperCase() + r.slice(1), repeat === r, () => setRepeat(r))
+                  selectChip(r[0].toUpperCase() + r.slice(1), repeat === r, () => setRepeat(r))
                 )}
               </View>
               <Text style={text}>Remind me on</Text>
-              <DateTimePicker
-                value={due}
-                mode="datetime"
-                display="spinner"
-                themeVariant={dark ? 'dark' : 'light'}
-                onChange={(e, d) => d && setDue(d)}
-              />
+              <DateTimeRows label="Due date and time" value={due} onChange={change(setDue)} c={c} dark={dark} />
             </>
           )}
           {chip('Save', true, submit)}
-          {chip('Cancel', false, () => setForm(null))}
+          {chip('Cancel', false, closeForm)}
         </ScrollView>
       </KeyboardAvoidingView>
+      </BottomSheetView>
+      </BottomSheetModal>
       <CategoryPicker
         visible={categoryPickerVisible}
         categories={cats}
@@ -228,7 +262,7 @@ export function EntryModal({
         c={c}
         accent={c.accent}
         title="Choose category"
-        onSelect={setCat}
+        onSelect={value => { markDirty(); setCat(value); }}
         onClose={() => setCategoryPickerVisible(false)}
       />
       <CategoryPicker
@@ -238,9 +272,60 @@ export function EntryModal({
         c={c}
         accent={c.accent}
         title="Split category"
-        onSelect={setSplitCat}
+        onSelect={value => { markDirty(); setSplitCat(value); }}
         onClose={() => setSplitCategoryPickerVisible(false)}
       />
-    </Modal>
+    </>
+  );
+}
+
+function DateTimeRows({ label, value, onChange, c, dark }) {
+  const [activeMode, setActiveMode] = useState(null);
+  const formattedDate = value.toLocaleDateString('en-LK');
+  const formattedTime = value.toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit' });
+
+  const handleChange = (event, selectedDate) => {
+    if (event.type === 'dismissed') {
+      setActiveMode(null);
+      return;
+    }
+    if (!selectedDate) return;
+    const next = new Date(selectedDate);
+    if (activeMode === 'date') next.setHours(value.getHours(), value.getMinutes(), 0, 0);
+    else next.setFullYear(value.getFullYear(), value.getMonth(), value.getDate());
+    onChange(next);
+    setActiveMode(null);
+  };
+
+  return (
+    <View style={{ gap: 7 }}>
+      <Text style={{ color: c.text }}>{label}</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {[
+          ['date', formattedDate],
+          ['time', formattedTime],
+        ].map(([mode, selectedValue]) => (
+          <Pressable
+            key={mode}
+            accessibilityRole="button"
+            accessibilityLabel={`Choose ${mode}, current ${selectedValue}`}
+            onPress={() => setActiveMode(mode)}
+            style={{ flex: 1, backgroundColor: c.soft, borderRadius: 12, padding: 13 }}>
+            <Text style={{ color: c.text }}>
+              {mode === 'date' ? `Date · ${selectedValue}` : `Time · ${selectedValue}`}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {activeMode && (
+        <DateTimePicker
+          value={value}
+          mode={activeMode}
+          display={Platform.OS === 'ios' ? 'compact' : 'default'}
+          themeVariant={dark ? 'dark' : 'light'}
+          onChange={handleChange}
+        />
+      )}
+    </View>
   );
 }

@@ -1,3 +1,5 @@
+import { formatColomboDate } from './financial.js';
+
 export function filterAndSortTransactions(items, filters) {
   const search = (filters.search || '').trim().toLowerCase();
   const start = filters.startDate ? new Date(`${filters.startDate}T00:00:00`) : null;
@@ -27,6 +29,26 @@ export function filterAndSortTransactions(items, filters) {
     if (filters.sort === 'lowest') return Number(a.amount) - Number(b.amount);
     return dateDifference;
   });
+}
+
+export function groupTransactionsByDate(items = []) {
+  const sectionsByDate = new Map();
+  for (const item of items) {
+    const title = formatColomboDate(item.date);
+    let section = sectionsByDate.get(title);
+    if (!section) {
+      section = { title, data: [], incomeCents: 0, expenseCents: 0 };
+      sectionsByDate.set(title, section);
+    }
+    section.data.push(item);
+    if (item.type === 'income') section.incomeCents += Math.round(Number(item.amount || 0) * 100);
+    if (item.type === 'expense') section.expenseCents += Math.round(Number(item.amount || 0) * 100);
+  }
+  return [...sectionsByDate.values()].map(section => ({
+    ...section,
+    income: section.incomeCents / 100,
+    expenses: section.expenseCents / 100,
+  }));
 }
 
 export function duplicateTransaction(item) {

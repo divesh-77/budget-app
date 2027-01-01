@@ -128,7 +128,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 64 }}>
           <Slide key={editing || 'category-list'}>
-          {!editing && groupCategories(categories).map(group => (
+          {editing === null && groupCategories(categories).map(group => (
             <View key={group.title} style={{ gap: 8 }}>
               <MotionPressable
                 accessibilityRole="button"

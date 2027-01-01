@@ -5,6 +5,7 @@ import {
   buildEditedTransaction,
   filterAndSortTransactions,
   getDefaultExpenseCategory,
+  groupTransactionsByDate,
   resolveTransactionCategory,
 } from '../src/utils/transactions.js';
 
@@ -121,4 +122,17 @@ test('merchant search finds transactions and edits preserve or update the mercha
   assert.deepEqual(filterAndSortTransactions([transaction], filters), [transaction]);
   assert.equal(buildEditedTransaction(transaction, { amount: 1000, note: 'Updated' }).merchant, 'Keells');
   assert.equal(buildEditedTransaction(transaction, { amount: 1000, note: 'Updated', merchant: 'Cargills' }).merchant, 'Cargills');
+});
+
+test('groupTransactionsByDate uses Colombo day boundaries and cent-accurate totals', () => {
+  const sections = groupTransactionsByDate([
+    { id: 'late-utc', type: 'expense', amount: 10.1, date: '2027-01-01T20:00:00.000Z' },
+    { id: 'early-next-utc', type: 'income', amount: 200, date: '2027-01-02T05:00:00.000Z' },
+    { id: 'previous-day', type: 'expense', amount: 1, date: '2027-01-01T05:00:00.000Z' },
+  ]);
+
+  assert.equal(sections.length, 2);
+  assert.deepEqual(sections[0].data.map(item => item.id), ['late-utc', 'early-next-utc']);
+  assert.equal(sections[0].expenses, 10.1);
+  assert.equal(sections[0].income, 200);
 });
