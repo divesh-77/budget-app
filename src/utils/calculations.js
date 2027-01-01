@@ -1,4 +1,4 @@
-import { sumAmounts } from './financial';
+import { sumAmounts } from './financial.js';
 
 export function getMonthSummary(items, today = new Date()) {
   const monthItems = items.filter(item => {
@@ -27,9 +27,23 @@ export function getLastSevenDays(items, today = new Date()) {
 }
 
 export function getDuplicateTransactions(items) {
-  const key = item =>
-    [item.type, item.category, item.amount, new Date(item.date).toDateString()].join('|');
-  return items.filter((item, index) =>
-    !item.checked && items.findIndex(candidate => key(candidate) === key(item)) < index
-  );
+  const seen = new Map();
+  return items.filter(item => {
+    // Transfers and scheduled payments have their own stronger identity.
+    if (item.transferId || item.subscriptionPaymentKey || item.bnplPlanId || item.occurrenceKey) return false;
+    const key = JSON.stringify([item.accountId,item.type,item.category,Math.round(item.amount*100),
+      item.merchant?.trim().toLowerCase(),item.paymentMethod,item.note?.trim().toLowerCase()]);
+    const time = Date.parse(item.date);
+    if (!Number.isFinite(time)) return false;
+    // Check nearby minute buckets, independent of the original sort order.
+    const bucket = Math.floor(time / 60000);
+    if (!seen.has(key)) seen.set(key,new Map());
+    const index=seen.get(key);
+    const possible = [-1,0,1].some(delta=>{
+      const previous=index.get(bucket+delta);
+      return previous && previous.id!==item.id && Math.abs(time-previous.time)<=60000;
+    });
+    index.set(bucket,{time,id:item.id});
+    return possible && !item.checked;
+  });
 }

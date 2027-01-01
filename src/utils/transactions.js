@@ -1,14 +1,18 @@
+import { suggestCategory } from './categorization.js';
+import { dateKey } from './colombo.js';
 import { formatColomboDate } from './financial.js';
 
 export function filterAndSortTransactions(items, filters) {
   const search = (filters.search || '').trim().toLowerCase();
-  const start = filters.startDate ? new Date(`${filters.startDate}T00:00:00`) : null;
-  const end = filters.endDate ? new Date(`${filters.endDate}T23:59:59`) : null;
-  const min = filters.minAmount === '' ? null : Number(filters.minAmount);
-  const max = filters.maxAmount === '' ? null : Number(filters.maxAmount);
+  const start = filters.startDate;
+  const end = filters.endDate;
+  const min = !filters.minAmount ? null : Number(filters.minAmount);
+  const max = !filters.maxAmount ? null : Number(filters.maxAmount);
 
   const filtered = items.filter(item => {
-    const date = new Date(item.date);
+    const date = dateKey(item.date);
+    if (filters.accountId && filters.accountId !== 'all' && filters.accountId !== item.accountId) return false;
+    if (filters.merchant && filters.merchant !== 'All' && filters.merchant !== item.merchant) return false;
     const category = String(item.category || '').toLowerCase();
     const note = String(item.note || '').toLowerCase();
     const merchant = String(item.merchant || '').toLowerCase();
@@ -73,7 +77,7 @@ export function resolveTransactionCategory({
   type,
   selectedCategory,
   note = '',
-  rules = [],
+  rules = [], merchant = '', recentItems = [], aliases = {}, customMerchants = [],
   categories = {},
   manualOverride = false,
 }) {
@@ -83,16 +87,18 @@ export function resolveTransactionCategory({
     : getDefaultExpenseCategory(categories);
   if (manualOverride) return validSelected;
 
-  const cleanNote = String(note || '').toLowerCase();
-  const match = rules.find(rule => rule?.word && cleanNote.includes(String(rule.word).toLowerCase()));
-  if (match && categories[match.category]) return match.category;
-  return validSelected;
+  const suggestion = suggestCategory({note,merchant,rules,recentItems});
+  const custom = merchant && customMerchants.find(m=>m.name.toLowerCase()===merchant.toLowerCase());
+  const name = suggestion?.source==='rule'?suggestion.category:custom?.category || suggestion?.category;
+  const category = aliases[name] || name;
+  return Object.hasOwn(categories,category) ? category : validSelected;
 }
 
 export function buildEditedTransaction(existing, updates) {
   const type = updates.type || existing.type;
   return {
     ...existing,
+    ...(updates.receiptUri !== undefined && { receiptUri: updates.receiptUri }),
     ...(updates.conversion && {conversion:updates.conversion}),
     ...(updates.accountId && { accountId: updates.accountId }),
     type,

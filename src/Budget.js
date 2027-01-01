@@ -1,3 +1,4 @@
+import {newId, submitOnce, assertPostingAccount, withRecentMerchant, recordEntry} from './utils/entries';
 import Animated from 'react-native-reanimated';
 import {useColomboClock} from './hooks/useColomboClock';
 import {original} from './utils/rates';
@@ -22,7 +23,7 @@ import { FloatingActionMenu } from './components/FloatingActionMenu';
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { EntryModal } from './components/EntryModal';
-import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory, resolveTransactionCategory } from './utils/transactions';
+import { duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory } from './utils/transactions';
 import { applyCategoryChange, categoryFor, validSubcategory } from './utils/categories';
 import { budgetStyles as s } from './styles/budgetStyles';
 import { DashboardTab } from './screens/DashboardTab';
@@ -38,6 +39,9 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
   const { data, save, persist, setTheme } = useBudgetData();
   const systemColorScheme = useColorScheme();
   const landingPageApplied = useRef(false);
+  const gate = useRef(null);
+  const [saving,setSaving] = useState(false);
+  const [receipt,setReceipt] = useState(null);
   const [form, setForm] = useState(null);
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
@@ -111,6 +115,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
 
   const open = (kind, goal) => {
     setAccountId(data.defaultAccount);
+    setReceipt(null);
     setAmount('');
     setName('');
     setCat(getDefaultExpenseCategory(CATS));
@@ -125,7 +130,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     setEntryDate(new Date());
     setDue(new Date());
     setRepeat('monthly');
-    setForm({ kind, goal, sessionId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+    setForm({ kind, goal, sessionId: newId() });
   };
 
   const confirmDelete = action =>
@@ -133,8 +138,10 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
 
   const openTransaction = transaction => setSelectedTransaction(transaction);
   const editTransaction = transaction => {
+    if(transaction.transferId) return Alert.alert('Transfer fee','Correct the transfer in Accounts to update its fee.');
     setSelectedTransaction(null);
     setAccountId(transaction.accountId);
+    setReceipt(transaction.receiptUri||null);
     setMerchant(transaction.merchant || '');
     setAmount(String(Math.round(fromBaseCurrency(
       transaction.amount,
@@ -158,26 +165,51 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
       kind: transaction.type,
       item: transaction,
       initialAmount:String(Math.round(fromBaseCurrency(transaction.amount,preferences.defaultCurrency,preferences.exchangeRates)*100)/100),
-      sessionId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      sessionId: newId(),
     });
   };
   const deleteTransaction = transaction => {
-    confirmDelete(() => {
-      const index = data.items.findIndex(item => item.id === transaction.id);
-      setFeedback(notice('Transaction deleted', { item: transaction, index }));
-      save(current => replaceLedgerItems(current, current.items.filter(item => item.id !== transaction.id), transaction));
-      setSelectedTransaction(null);
+    if(transaction.transferId) return Alert.alert('Transfer fee','Correct or delete the transfer in Accounts.');
+    confirmDelete(async () => {
+      try {
+        let deleted;
+        await persist(current => {
+          const index=current.items.findIndex(i=>i.id===transaction.id);
+          if(index<0) return current;
+          deleted={index,item:current.items[index]};
+          return replaceLedgerItems(current,current.items.filter(i=>i.id!==transaction.id),deleted.item);
+        });
+        if(deleted)setFeedback(notice('Transaction deleted',deleted));
+        setSelectedTransaction(null);
+      } catch(error) { Alert.alert('Could not delete',error.message); }
     });
   };
-  const undoDelete = () => {
-    save(current => restore(current, feedback));
-    setFeedback(null);
+  const undoDelete = async () => {
+    try {
+      await persist(current=>{
+        const next=restore(current,feedback);
+        if(next===current) throw RangeError('The undo expired or this balance has already changed.');
+        return next;
+      });
+      setFeedback(null);
+    } catch(error){ Alert.alert('Could not restore',error.message); }
   };
-  const duplicateSelectedTransaction = transaction => {
-    save(current => ({...current, items: [duplicateTransaction(transaction), ...current.items]}));
-    setFeedback(notice('Transaction duplicated'));
-    setSelectedTransaction(null);
+  const postCopy = async (source, isFavorite=false) => {
+    const item=duplicateTransaction(source);
+    if(isFavorite && !item.accountId)item.accountId=data.defaultAccount;
+    try {
+      await submitOnce(gate,item.id,async()=>{
+        await persist(current=>{
+          assertPostingAccount(current,item.accountId);
+          return withRecentMerchant({...current,items:[item,...current.items]},item.merchant);
+        });
+        setFeedback(notice(isFavorite?'Transaction saved':'Transaction duplicated'));
+        setSelectedTransaction(null);
+        return true;
+      });
+    } catch(error){Alert.alert('Could not save',error.message);}
   };
+  const duplicateSelectedTransaction = transaction => postCopy(transaction);
   const saveCategories = change => persist(current=>applyCategoryChange(current, change));
   const selectCategory = category => {
     if (category !== cat) setSubcategory('');
@@ -187,14 +219,24 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
   const selectMerchant = selected => {
     const value = typeof selected === 'string' ? { name: selected } : selected;
     setMerchant(value.name);
-    if (value.category && CATS[value.category]) {
-      setCat(value.category);
-      setManualCategorySelected(true);
-    }
-    if (value.subcategory) setSubcategory(value.subcategory);
+    if (manualCategorySelected) return;
+    const suggested = data.categoryAliases?.[value.category] || value.category;
+    const category = Object.hasOwn(CATS,suggested) ? suggested : getDefaultExpenseCategory(CATS);
+    setCat(category);
+    setSubcategory(validSubcategory(CATS,category,value.subcategory)||'');
   };
 
   const submit = async () => {
+    if(!form) return;
+    try {
+      await submitOnce(gate, form.sessionId, async()=>{
+        setSaving(true);
+        try { return await saveForm(); }
+        finally { setSaving(false); }
+      });
+    } catch(error){ Alert.alert('Could not save',error.message); }
+  };
+  const saveForm = async () => {
     const enteredAmount = parseAmount(amount);
     if (form.kind === 'limit' && enteredAmount === 0 && amount.trim()) {
       await persist(current => {
@@ -203,7 +245,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         return {...current,limits};
       });
       setForm(null);
-      return;
+      return true;
     }
     if (form.kind !== 'rule' && !(enteredAmount > 0)) return Alert.alert('Enter an amount above 0');
     let value = enteredAmount;
@@ -215,17 +257,17 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
       }
     }
     if(form.kind!=='rule'&&(!Number.isSafeInteger(Math.round(value*100))||Math.round(value*100)<=0))return Alert.alert('Enter a valid amount');
-    const id = Date.now().toString();
+    const id = form.sessionId;
     const { kind, goal } = form;
-    if (kind === 'budget') save({ budget: value });
+    if (kind === 'budget') await persist({ budget: value });
     else if (kind === 'limit') await persist(current=>({...current, limits: { ...current.limits, [goal]: value } }));
-    else if (kind === 'goal') save({ goals: [...data.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] });
-    else if (kind === 'deposit') save({ goals: data.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) });
+    else if (kind === 'goal') await persist(current=>({...current, goals: [...current.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] }));
+    else if (kind === 'deposit') await persist(current=>({...current, goals: current.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) }));
     else if (kind === 'payday') {
       if (!(Number.isInteger(value) && value <= 31)) return Alert.alert('Enter a day from 1 to 31');
-      save({ payday: value });
-    } else if (kind === 'debt') save({ debts: [...(data.debts || []), { id, name: name.trim() || 'Debt', total: value, paid: 0 }] });
-    else if (kind === 'pay') save({ debts: data.debts.map(d => (d.id === goal ? { ...d, paid: Math.min(d.total, d.paid + value) } : d)) });
+      await persist({ payday: value });
+    } else if (kind === 'debt') await persist(current=>({...current, debts: [...(current.debts || []), { id, name: name.trim() || 'Debt', total: value, paid: 0 }] }));
+    else if (kind === 'pay') await persist(current=>({...current, debts: current.debts.map(d => (d.id === goal ? { ...d, paid: Math.min(d.total, d.paid + value) } : d)) }));
     else if (kind === 'bill') {
       const date = new Date(due);
       date.setSeconds(0, 0);
@@ -237,59 +279,27 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         notice = await scheduleBillReminder(title, date, repeat);
       } catch {}
       if (!notice) Alert.alert('Saved without a reminder', 'Notifications are not available or not allowed.');
-      save({ bills: [...(data.bills || []), { id, name: title, amount: value, repeat, date: date.toISOString(), day: date.getDate(), month: repeat === 'yearly' ? date.getMonth() + 1 : null, notice }] });
+      try {
+        await persist(current=>({...current, bills: [...(current.bills || []), { id, name: title, amount: value, repeat, date: date.toISOString(), day: date.getDate(), month: repeat === 'yearly' ? date.getMonth() + 1 : null, notice }] }));
+      } catch(error) {
+        cancelBillReminder(notice);
+        throw error;
+      }
     } else if (kind === 'rule') {
       if (!name.trim()) return Alert.alert('Enter a word to match');
-      save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
-    } else if (form.item) {
-      const category = resolveTransactionCategory({
-        type: kind,
-        selectedCategory: cat,
-        note,
-        rules: data.rules || [],
-        categories: CATS,
-        manualOverride: manualCategorySelected,
-      });
-      const editedMerchant = kind === 'expense' ? merchant.trim() : (form.item.merchant || '');
-      await persist(current => ({
-        ...replaceLedgerItems(current, applyTransactionEdit(current.items, form.item.id, {
-          type: kind,
-          category,
-          subcategory,
-          amount: Number(amount)===Number(form.initialAmount)?form.item.amount:value,
-          ...(Number(amount)!==Number(form.initialAmount)&&{conversion:original(enteredAmount,preferences)}),
-          note,
-          date: entryDate.toISOString(),
-          merchant: editedMerchant || null,
-          paymentMethod, accountId,
-        }), form.item),
-        ...(editedMerchant && { recentMerchants: [editedMerchant, ...(current.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
-      }));
+      await persist(current=>({...current, rules: [...(current.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] }));
     } else {
-      const category = resolveTransactionCategory({
-        type: kind,
-        selectedCategory: cat,
-        note,
-        rules: data.rules || [],
-        categories: CATS,
-        manualOverride: manualCategorySelected,
-      });
-      const transactionMerchant = kind === 'expense' ? merchant.trim() : '';
-      const base = { accountId,type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
-      const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
-      if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
-      const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
-      if(enteredPart && (!part||part>=value))return Alert.alert('Each split must be at least one cent.');
-      const added = [{ ...base, id, category, conversion:original(enteredAmount-enteredPart,preferences), amount: Math.round((value-part)*100)/100 }];
-      if (part) added.push({ ...base, id: id + 's', category: splitCat, conversion:original(enteredPart,preferences),amount: part });
-      const favorites = data.favorites || [];
-      save({
-        items: [...added, ...data.items],
-        favorites: fav ? [...favorites, { accountId,id,conversion:original(enteredAmount,preferences), type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
-        ...(transactionMerchant && { recentMerchants: [transactionMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== transactionMerchant.toLowerCase())].slice(0, 6) }),
-      });
+      await persist(current=>recordEntry(current,{
+        id,existing:form.item,initialAmount:form.initialAmount,type:kind,accountId,
+        merchant:kind==='expense'?merchant.trim():form.item?.merchant||'',
+        note,selectedCategory:cat,manualOverride:manualCategorySelected,subcategory,
+        enteredAmount,preferences,splitCat,splitAmount:parseAmount(splitAmount),paymentMethod,
+        date:entryDate.toISOString(),receiptUri:receipt,fav,
+      }));
+      setFeedback(notice(form.item?'✓ Transaction updated':'✓ Transaction saved'));
     }
     setForm(null);
+    return true;
   };
 
   const today = new Date();
@@ -306,17 +316,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     </Tap></LedgerMotion>
   );
 
-  const logFavorite = f => {
-    if(f.accountId&&!data.accounts.some(a=>a.id===f.accountId&&!a.archived)){
-      setFeedback(notice('Restore the archived account before using this favorite.',{error:true}));
-      return;
-    }
-    const item = { ...f, accountId:data.accounts.some(a=>a.id===f.accountId&&!a.archived)?f.accountId:data.defaultAccount, id: Date.now().toString(), date: new Date().toISOString() };
-    save({
-      items: [item, ...data.items],
-      ...(item.merchant && { recentMerchants: [item.merchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== item.merchant.toLowerCase())].slice(0, 6) }),
-    });
-  };
+  const logFavorite = f => postCopy(f,true);
 
   const addCustomMerchant = name => {
     const exists = (data.customMerchants || []).some(item => item.name.toLowerCase() === name.toLowerCase());
@@ -330,7 +330,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
       icon: '🏪',
       aliases: [],
     };
-    save({ customMerchants: [...(data.customMerchants || []), custom] });
+    save(current=>({...current, customMerchants: [...current.customMerchants, custom]}));
   };
 
   const duplicates = getDuplicateTransactions(data.items);
@@ -352,9 +352,11 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     return repeatOf(b) === 'yearly' ? `Yearly on ${b.day}/${b.month} at ${time}` : `Monthly on day ${b.day} at ${time}`;
   };
   const removeBill = b =>
-    confirmDelete(() => {
-      cancelBillReminder(b.notice);
-      save({ bills: bills.filter(x => x.id !== b.id) });
+    confirmDelete(async () => {
+      try {
+        await persist(current=>({...current, bills: current.bills.filter(x=>x.id!==b.id)}));
+        cancelBillReminder(b.notice);
+      } catch(error) {Alert.alert('Could not delete',error.message);}
     });
 
   const logBnplPayment = (planId, amountLkr, accountId, conversion) => {
@@ -475,7 +477,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
 
         </View>
         {tab === 'History' ? (
-          <TransactionsTab deleteTransaction={deleteTransaction} data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
+          <TransactionsTab openTransaction={openTransaction} editTransaction={editTransaction} duplicateSelectedTransaction={duplicateSelectedTransaction} deleteTransaction={deleteTransaction} data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
         ) : (
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
             <View pointerEvents={preview?"none":"auto"} accessibilityElementsHidden={!!preview}><View style={{ gap: 12 }}>
@@ -503,7 +505,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         {!preview&&(tab === 'Home' || tab === 'History') && (
           <FloatingActionMenu c={c} feedback={feedback} undo={undoDelete} onAction={kind => open(kind)} />
         )}
-        <EntryModal accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
+        <EntryModal receipt={receipt} setReceipt={setReceipt} saving={saving} accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </Screen>
   );
 }
