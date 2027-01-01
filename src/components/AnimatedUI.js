@@ -88,7 +88,7 @@ export function Slide({ children }) {
   );
 }
 
-export function MotionPressable({ children, style, onPress, onLongPress, disabled, ...props }) {
+export function MotionPressable({ children, outerStyle, style, onPress, onLongPress, disabled, ...props }) {
   const scale = useSharedValue(1);
   const reduceMotion = useReduceMotion();
   const feedback = useFeedback();
@@ -109,6 +109,7 @@ export function MotionPressable({ children, style, onPress, onLongPress, disable
   return (
     <Pressable
       {...props}
+      style={outerStyle}
       disabled={disabled}
       onPress={event => {
         feedback();

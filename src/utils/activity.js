@@ -42,3 +42,20 @@ export function activity(items, period, today = new Date()) {
     expense: p.expense / 100,
   }));
 }
+
+export function pointIndex(x,width,count) {
+  const fraction = (x-6)/Math.max(1,width-12);
+  return Math.round(Math.max(0,Math.min(1,fraction))*(count-1));
+}
+
+export function linePath(values,width) {
+  const step=(width-12)/Math.max(1,values.length-1);
+  const y=value=>126-value*114;
+  if(values.length===1)return 'M6 '+y(values[0])+' H'+(width-6);
+  let d='M6 '+y(values[0]);
+  for(let i=1;i<values.length;i++){
+    const mid=6+step*(i-.5);
+    d+=' C'+mid+' '+y(values[i-1])+' '+mid+' '+y(values[i])+' '+(6+step*i)+' '+y(values[i]);
+  }
+  return d;
+}
