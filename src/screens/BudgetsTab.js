@@ -1,0 +1,139 @@
+import { Text, TextInput, View } from 'react-native';
+import { Tap } from '../components/AnimatedUI';
+import { sumAmounts as sum } from '../utils/financial';
+import { budgetStyles as s } from '../styles/budgetStyles';
+
+export function BudgetsTab({
+  data,
+  c,
+  text,
+  card,
+  cats,
+  icons,
+  page,
+  setPage,
+  setCategoryManagerVisible,
+  income,
+  spent,
+  lastSpent,
+  score,
+  tips,
+  balance,
+  net,
+  cut,
+  setCut,
+  extra,
+  setExtra,
+  whatIf,
+  expenses,
+  rule,
+  today,
+  money,
+  green,
+  red,
+  blue,
+  chip,
+  row,
+  bar,
+  open,
+}) {
+  return (
+    <>
+      <View style={s.wrap}>
+        {['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => setPage(p)))}
+        {chip('Categories', false, () => setCategoryManagerVisible(true))}
+      </View>
+      {page === 'Insights' &&
+        (income + spent === 0 ? (
+          <Text style={text}>Add some income and expenses this month to see your score.</Text>
+        ) : (
+          <>
+            <View style={card}>
+              {row('Financial score', `${score} / 100`)}
+              {bar(score / 100, score < 50 ? red : green)}
+            </View>
+            <View style={card}>
+              {row('This month', money(spent))}
+              {row('Last month', money(lastSpent))}
+              {row('Average per day', money(spent / today.getDate()))}
+            </View>
+            {tips.map(t => (
+              <View key={t} style={card}>
+                <Text style={text}>💡 {t}</Text>
+              </View>
+            ))}
+          </>
+        ))}
+      {page === 'Forecast' && (
+        <>
+          <View style={card}>
+            {row('Balance now', money(balance))}
+            {[3, 6, 12].map(m => (
+              <View key={m}>
+                {row(`In ${m} months`, money(balance + net * m), balance + net * m < 0 ? red : green)}
+              </View>
+            ))}
+            <Text style={text}>Estimate based on your monthly average. It gets better with more history.</Text>
+          </View>
+          <View style={card}>
+            <Text style={text}>What if I…</Text>
+            <TextInput
+              style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+              value={cut}
+              onChangeText={setCut}
+              keyboardType="number-pad"
+              placeholder="Spend less by (%)"
+              placeholderTextColor="#888"
+            />
+            <TextInput
+              style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+              value={extra}
+              onChangeText={setExtra}
+              keyboardType="number-pad"
+              placeholder="Earn extra per month"
+              placeholderTextColor="#888"
+            />
+            {row('Saved per month', money(whatIf), whatIf < 0 ? red : green)}
+            {row('In 12 months', money(balance + whatIf * 12))}
+            {data.goals.map(g => (
+              <View key={g.id}>
+                {row(
+                  g.name,
+                  g.saved >= g.target
+                    ? 'Reached'
+                    : whatIf > 0
+                      ? `${Math.ceil((g.target - g.saved) / whatIf)} months`
+                      : 'Not on track'
+                )}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      {page === 'Limits' && (
+        <>
+          {Object.entries(cats).map(([k, category]) => {
+            const total = sum(expenses.filter(i => i.category === k));
+            const limit = category.budget || data.limits?.[k] || 0;
+            const color = category.color || '#94A3B8';
+            return (
+              <Tap key={k} style={card} onPress={() => open('limit', k)}>
+                {row(`${icons[k]}  ${k}`, limit ? `${money(total)} / ${money(limit)}` : 'Set limit')}
+                {bar(limit ? total / limit : 0, limit && total > limit ? red : color)}
+              </Tap>
+            );
+          })}
+          <View style={card}>
+            <Text style={text}>50/30/20 plan</Text>
+            {rule.map(([label, value, share]) => (
+              <View key={label} style={s.group}>
+                {row(label, `${money(value)} / ${money(income * share)}`)}
+                {bar(income ? value / (income * share) : 0, blue)}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </>
+  );
+}
