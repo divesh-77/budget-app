@@ -501,6 +501,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
       <Profile data={data} c={data}/>
       <Text style={[text, styles.intro]}>A little more control, without the clutter.</Text>
       <SettingsGroup title="PERSONALIZATION" c={data}>
+        <SettingRow icon="⌂" title="Customize Home Screen" detail="Choose and arrange sections" onPress={()=>openPage("customize-home")} c={data}/>
         <SettingRow icon="◒" title="Theme" detail="Choose a built-in or custom palette" value={selectedThemeName} onPress={() => openPage('themes')} c={data} />
         <SettingRow icon="◐" title="Appearance" detail="System, light or dark" value={labelFor(preferences.appearance)} onPress={() => openPage('appearance')} c={data} />
         <SettingRow icon="●" title="Accent color" detail="Make the app feel like yours" value={selectedAccent?.name || 'Ocean'} onPress={() => openPage('accent')} c={data} />

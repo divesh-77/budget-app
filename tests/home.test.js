@@ -1,3 +1,5 @@
+import {groups,homeLayout,moveModule,toggleModule,upcoming} from '../src/utils/home.js';
+import {migrateBudgetData} from '../src/utils/budgetData.js';
 import {accountOptions,initialAccounts} from '../src/utils/accounts.js';
 import {pointIndex,linePath} from '../src/utils/activity.js';
 import {floatingBottom} from '../src/utils/feedback.js';
@@ -32,4 +34,24 @@ test('account search includes active providers and preserves historical selectio
  assert.equal(accountOptions(accounts,'all','commercial',true).length,0);
  assert.equal(accountOptions(accounts,'commercial','COMMERCIAL')[0].id,'commercial');
  assert.equal(accountOptions(accounts,'purse',' BOC ')[0].id,'boc');
+});
+test('one activity module, versioned order, visibility and financial records survive restart',()=>{
+ const base=homeLayout();
+ const next=toggleModule(moveModule(base,'activity',0),'quote');
+ assert.equal(base.order[0],'quote');
+ assert.equal(next.version,1);
+ assert.equal(groups(next)[0][0],'activity');
+ assert.equal(groups(next).flat().includes('quote'),false);
+ const d=migrateBudgetData({items:[{id:'a',amount:5,type:'expense'}],preferences:{homeLayout:next,themeId:'forest'}});
+ const loaded=migrateBudgetData(JSON.parse(JSON.stringify(d)));
+ assert.deepEqual(loaded.preferences.homeLayout,next);
+ assert.deepEqual(loaded.items,d.items);
+ assert.equal(loaded.preferences.themeId,'forest');
+ assert.deepEqual(homeLayout({order:['activity','activity','old']}).order,next.order);
+ assert.deepEqual(groups(base.order.reduce(toggleModule,base)),[]);
+});
+test('only upcoming bills are shown, with recurring dates rolled forward',()=>{
+ const items=upcoming([{repeat:'once',date:'2020-01-01'},{day:2,repeat:'monthly',date:'2020-01-02'}],new Date(2026,11,25));
+ assert.equal(items.length,1);
+ assert.equal(items[0].due.getFullYear(),2027);
 });
