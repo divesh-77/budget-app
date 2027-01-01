@@ -1,6 +1,8 @@
 import { Text, View } from 'react-native';
 import { Grow, Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
+import { getBnplSummary } from '../utils/bnpl';
+import { getSubscriptionProjections } from '../utils/subscriptions';
 
 export function DashboardTab({
   data,
@@ -75,7 +77,26 @@ export function DashboardTab({
         </>
       )}
       <Text style={text}>Recent</Text>
-      {data.items.slice(0, 3).map(entry)}
+      {data.items.length === 0 ? (
+        <View style={card}>
+          <Text style={[text, { opacity: 0.7 }]}>No transactions yet. Tap + Expense or + Income to get started.</Text>
+        </View>
+      ) : (
+        data.items.slice(0, 3).map(entry)
+      )}
+      {(() => {
+        const bnpl = getBnplSummary(data.bnplPlans);
+        const subs = getSubscriptionProjections(data.subscriptions);
+        if (bnpl.outstanding === 0 && subs.activeCount === 0) return null;
+        return (
+          <View style={card}>
+            <Text style={[text, { fontWeight: '700' }]}>Commitments</Text>
+            {bnpl.outstanding > 0 && row('BNPL outstanding', money(bnpl.outstanding), red)}
+            {bnpl.monthlyObligation > 0 && row('BNPL due this month', money(bnpl.monthlyObligation))}
+            {subs.activeCount > 0 && row(`Subscriptions (${subs.activeCount})`, `${money(subs.monthly)}/mo`)}
+          </View>
+        );
+      })()}
       <View style={card}>
         <Text style={text}>Last 7 days</Text>
         <View style={s.chart}>

@@ -79,11 +79,6 @@ export default function Budget({ tab }) {
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
-    // eslint-disable-next-line react-hooks/purity
-    setDue(new Date(Date.now() + 3600000));
-    setEntryDate(new Date());
-    setRepeat('monthly');
-    setSubcategory('');
     setForm({ kind, goal });
   };
 
@@ -127,7 +122,6 @@ export default function Budget({ tab }) {
   const submit = async () => {
     const value = parseAmount(amount);
     if (form.kind !== 'rule' && !(value > 0)) return Alert.alert('Enter an amount above 0');
-    // eslint-disable-next-line react-hooks/purity
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
@@ -193,7 +187,6 @@ export default function Budget({ tab }) {
   );
 
   const logFavorite = f => {
-    // eslint-disable-next-line react-hooks/purity
     const item = { ...f, id: Date.now().toString(), date: new Date().toISOString() };
     save({ items: [item, ...data.items] });
   };

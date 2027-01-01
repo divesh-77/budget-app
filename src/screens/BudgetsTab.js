@@ -2,6 +2,10 @@ import { Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/AnimatedUI';
 import { sumAmounts as sum } from '../utils/financial';
 import { budgetStyles as s } from '../styles/budgetStyles';
+import { getMerchantSpending } from '../data/merchants';
+import { getTransportAnalytics } from '../utils/transport';
+import { getBnplSummary } from '../utils/bnpl';
+import { getSubscriptionProjections } from '../utils/subscriptions';
 
 export function BudgetsTab({
   data,
@@ -62,6 +66,46 @@ export function BudgetsTab({
                 <Text style={text}>💡 {t}</Text>
               </View>
             ))}
+            {(() => {
+              const merchants = getMerchantSpending(data.items).slice(0, 5);
+              const transport = getTransportAnalytics(data.items, today);
+              const bnpl = getBnplSummary(data.bnplPlans);
+              const subs = getSubscriptionProjections(data.subscriptions);
+              return (
+                <>
+                  {merchants.length > 0 && (
+                    <View style={card}>
+                      <Text style={[text, { fontWeight: '700' }]}>Top Merchants</Text>
+                      {merchants.map(m => row(m.name, money(m.total)))}
+                    </View>
+                  )}
+                  {(transport.rideHailing > 0 || transport.fuel > 0 || transport.foodDelivery > 0) && (
+                    <View style={card}>
+                      <Text style={[text, { fontWeight: '700' }]}>Transport & Delivery</Text>
+                      {transport.rideHailing > 0 && row('Ride-hailing', money(transport.rideHailing))}
+                      {transport.uber > 0 && row('  Uber', money(transport.uber))}
+                      {transport.pickme > 0 && row('  PickMe', money(transport.pickme))}
+                      {transport.foodDelivery > 0 && row('Food delivery', money(transport.foodDelivery))}
+                      {transport.fuel > 0 && row('Fuel', money(transport.fuel))}
+                    </View>
+                  )}
+                  {subs.activeCount > 0 && (
+                    <View style={card}>
+                      <Text style={[text, { fontWeight: '700' }]}>Subscriptions</Text>
+                      {row('Monthly projection', money(subs.monthly))}
+                      {row('Annual projection', money(subs.annual))}
+                    </View>
+                  )}
+                  {bnpl.outstanding > 0 && (
+                    <View style={card}>
+                      <Text style={[text, { fontWeight: '700' }]}>BNPL Obligations</Text>
+                      {row('Total outstanding', money(bnpl.outstanding), red)}
+                      {row('Due this month', money(bnpl.monthlyObligation))}
+                    </View>
+                  )}
+                </>
+              );
+            })()}
           </>
         ))}
       {page === 'Forecast' && (
