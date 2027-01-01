@@ -22,7 +22,6 @@ export function BudgetsTab({
   income,
   spent,
   lastSpent,
-  score,
   tips,
   balance,
   net,
@@ -32,12 +31,10 @@ export function BudgetsTab({
   setExtra,
   whatIf,
   expenses,
-  rule,
   today,
   money,
   green,
   red,
-  blue,
   chip,
   row,
   bar,
@@ -57,13 +54,9 @@ export function BudgetsTab({
       </View>
       {page === 'Insights' &&
         (income + spent === 0 ? (
-          <Text style={text}>Add some income and expenses this month to see your score.</Text>
+          <Text style={text}>Add some income and expenses this month to see spending insights.</Text>
         ) : (
           <>
-            <View style={card}>
-              {row('Financial score', `${score} / 100`)}
-              {bar(score / 100, score < 50 ? red : green)}
-            </View>
             <View style={card}>
               {row('This month', money(spent))}
               {row('Last month', money(lastSpent))}
@@ -190,15 +183,6 @@ export function BudgetsTab({
               })}
             </View>
           ))}
-          <View style={card}>
-            <Text style={text}>50/30/20 plan</Text>
-            {rule.map(([label, value, share]) => (
-              <View key={label} style={s.group}>
-                {row(label, `${money(value)} / ${money(income * share)}`)}
-                {bar(income ? value / (income * share) : 0, blue)}
-              </View>
-            ))}
-          </View>
         </>
       )}
     </>

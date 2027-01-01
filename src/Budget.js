@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CATEGORIES as DEFAULT_CATS, CATEGORY_ICONS as DEFAULT_ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
+import { CATEGORIES as DEFAULT_CATS, CATEGORY_ICONS as DEFAULT_ICONS } from './constants/budget';
 import { resolveTheme } from './utils/theme';
 import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
@@ -270,8 +270,6 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const { expenses, spent, income } = getMonthSummary(data.items, today);
   const days = getLastSevenDays(data.items, today);
   const top = Math.max(1, ...days.map(d => Math.max(d.in, d.out)));
-  const needs = sum(expenses.filter(i => NEEDS.includes(i.category)));
-  const rule = [['Needs (50%)', needs, 0.5], ['Wants (30%)', spent - needs, 0.3], ['Savings (20%)', Math.max(0, income - spent), 0.2]];
 
   const entry = i => (
     <Tap key={i.id} style={[transactionCard, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
@@ -425,10 +423,9 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   });
   const debtLeft = (data.debts || []).reduce((t, d) => t + d.total - d.paid, 0);
   const rate = income ? Math.max(0, (income - spent) / income) : 0;
-  const score = Math.round(Math.min(rate / 0.2, 1) * 40 + Math.max(0, 30 - over.length * 10) + (debtLeft ? Math.max(0, 30 - (debtLeft / Math.max(avgIn, 1)) * 5) : 30));
   const tips = [
     biggest[1] > 0 && `${biggest[0]} is your biggest cost this month (${money(biggest[1])}).`,
-    income > 0 && `You are keeping ${Math.round(rate * 100)}% of this month's income. A common target is 20%.`,
+    income > 0 && `You are keeping ${Math.round(rate * 100)}% of this month's income.`,
     over.length > 0 && `Over limit: ${over.join(', ')}.`,
     lastSpent > 0 && `Spending so far is ${Math.round((spent / lastSpent) * 100)}% of last month's total.`,
     debtLeft > 0 && `You still owe ${money(debtLeft)}.`,
@@ -463,7 +460,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
             <Slide key={tab}>
               {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
-              {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
+              {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} today={today} money={money} green={GREEN} red={RED} chip={chip} row={row} bar={bar} open={open} />}
               {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
               {tab === 'Settings' && <SettingsTab key={routePage || 'settings'} page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
             </Slide>
