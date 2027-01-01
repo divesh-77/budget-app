@@ -90,7 +90,7 @@ export function MerchantPicker({
               setQuery('');
             }}
             style={{ backgroundColor: '#2E92E4', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Text style={{ color: '#fff', fontWeight: '600' }}>+ Add "{query.trim()}"</Text>
+            <Text style={{ color: '#fff', fontWeight: '600' }}>{`+ Add "${query.trim()}"`}</Text>
           </MotionPressable>
         )}
       </ScrollView>
