@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { getMerchantSpending, searchMerchants } from '../data/merchants';
 import { MotionPressable } from './AnimatedUI';
 
@@ -96,8 +97,9 @@ export function MerchantDirectory({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeDirectory}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeDirectory}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={styles.header}>
           {selectedMerchant ? (
             <MotionPressable accessibilityRole="button" onPress={() => setSelectedName(null)} hitSlop={10}>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { groupCategories } from '../utils/categories';
 import { groupTransactionsByDate } from '../utils/transactions';
@@ -189,8 +190,9 @@ export function TransactionsTab({
           </View>
         )}
       />
-      <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
+      <Modal visible={filtersVisible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFiltersVisible(false)}>
         <SafeAreaView style={[styles.filterScreen, { backgroundColor: c.bg }]}>
+          <StatusBar style={c.dark ? 'light' : 'dark'} />
           <View style={styles.filterHeader}>
             <Pressable accessibilityRole="button" onPress={() => setFiltersVisible(false)} hitSlop={10}>
               <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>

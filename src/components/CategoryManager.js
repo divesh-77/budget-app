@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { CURRENCY } from '../constants/budget';
 import { categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
 import { fromBaseCurrency, toBaseCurrency } from '../utils/financial';
@@ -119,8 +120,9 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
           <MotionPressable accessibilityRole="button" onPress={close} hitSlop={10}><Text style={{ color: c.accent, fontSize: 17 }}>Close</Text></MotionPressable>
           <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Categories</Text>

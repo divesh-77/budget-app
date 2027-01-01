@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Image, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import { AVATAR_COLORS, CURRENCY } from '../constants/budget';
@@ -133,8 +134,9 @@ export function Profile({ data, c, onSave }) {
         {avatar(current, 44)}
       </MotionPressable>
       {draft && (
-        <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+        <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
           <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+            <StatusBar style={c.dark ? 'light' : 'dark'} />
             <View style={[profileStyles.row, profileStyles.padding]}>
               <MotionPressable accessibilityRole="button" disabled={busy} hitSlop={10} onPress={close}>
                 <Text style={{ color: accent, fontSize: 17 }}>Cancel</Text>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';
@@ -102,6 +102,12 @@ export function EntryModal({
         enablePanDownToClose
         onDismiss={() => {
           if (!visible) return;
+          if (categoryPickerVisible || splitCategoryPickerVisible) {
+            setCategoryPickerVisible(false);
+            setSplitCategoryPickerVisible(false);
+            sheetRef.current?.present();
+            return;
+          }
           if (!dirty) {
             setForm(null);
             return;
@@ -111,170 +117,178 @@ export function EntryModal({
             { text: 'Discard', style: 'destructive', onPress: () => { setDirty(false); setForm(null); } },
           ]);
         }}>
-        <BottomSheetView style={{ flex: 1, backgroundColor: c.card }}>
+        <BottomSheetView style={{ flex: 1, backgroundColor: c.card, position: 'relative' }}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[s.sheet, { backgroundColor: c.card, paddingBottom: 44 }]}>
-          <Text style={[text, s.center]}>{FORM_TITLES[form?.kind]}</Text>
-          {(form?.kind === 'expense' || form?.kind === 'income') && (
-            <View style={s.wrap}>
-              {['expense', 'income'].map(k =>
-                selectChip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () =>
-                  setForm(prev => ({ ...prev, kind: k }))
-                )
+            <ScrollView
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={[s.sheet, { backgroundColor: c.card, paddingBottom: 44 }]}>
+              <Text style={[text, s.center]}>{FORM_TITLES[form?.kind]}</Text>
+              {(form?.kind === 'expense' || form?.kind === 'income') && (
+                <View style={s.wrap}>
+                  {['expense', 'income'].map(k =>
+                    selectChip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () =>
+                      setForm(prev => ({ ...prev, kind: k }))
+                    )
+                  )}
+                </View>
               )}
-            </View>
-          )}
-          {(form?.kind === 'expense' || form?.kind === 'rule') && (
-            <View style={{ gap: 7 }}>
-              <Text style={text}>Category</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Choose category, current ${cat}`}
-                onPress={() => { markDirty(); setCategoryPickerVisible(true); }}
-                style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
-                <Text style={[text, { fontWeight: '600' }]}>{cats[cat]?.icon || '🏷️'}  {cat}</Text>
-                <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
-              </Pressable>
-            </View>
-          )}
-          {form?.kind === 'expense' && (cats[cat]?.subcategories || []).length > 0 && (
-            <>
-              <Text style={text}>Subcategory</Text>
-              <View style={s.wrap}>
-                {cats[cat].subcategories.map(value =>
-                  selectChip(value, subcategory === value, () =>
-                    setSubcategory(subcategory === value ? '' : value)
-                  )
-                )}
-              </View>
-            </>
-          )}
-          {form?.kind === 'expense' && (
-            <>
-              <Text style={text}>Merchant</Text>
-              <MerchantPicker
-                c={c}
-                text={text}
-                selectedMerchant={merchant}
-                onSelect={value => { markDirty(); onSelectMerchant(value); }}
-                customMerchants={customMerchants}
-                recentMerchants={recentMerchants}
-                favoriteMerchants={favoriteMerchants}
-                onAddCustomMerchant={onAddCustomMerchant}
-                onBrowse={onBrowseMerchants}
-              />
-            </>
-          )}
-          {['goal', 'bill', 'debt'].includes(form?.kind) && (
-            <TextInput
-              style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-              value={name}
-              onChangeText={change(setName)}
-              placeholder="Name"
-              placeholderTextColor={c.muted}
-            />
-          )}
-          {form?.kind === 'rule' ? (
-            <TextInput
-              style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-              value={name}
-              onChangeText={change(setName)}
-              placeholder="Word, e.g. uber"
-              placeholderTextColor={c.muted}
-            />
-          ) : (
-            <TextInput
-              style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-              value={amount}
-              onChangeText={change(setAmount)}
-              keyboardType="decimal-pad"
-              placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : `Amount (${currencyCode})`}
-              placeholderTextColor={c.muted}
-            />
-          )}
-          {(form?.kind === 'expense' || form?.kind === 'income') && (
-            <>
-              <PaymentMethodPicker value={paymentMethod} onChange={change(setPaymentMethod)} c={c} />
-              <TextInput
-                style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-                value={note}
-                onChangeText={change(setNote)}
-                placeholder="Note (optional)"
-                placeholderTextColor={c.muted}
-              />
-              <DateTimeRows label="Date and time" value={entryDate} onChange={change(setEntryDate)} c={c} dark={dark} />
-              {selectChip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
-            </>
-          )}
-          {form?.kind === 'expense' && (
-            <>
-              <View style={[s.between, { marginTop: 2 }]}>
-                <Text style={text}>Split category (optional)</Text>
-                {splitCat && (
-                  <Pressable accessibilityRole="button" onPress={() => { markDirty(); setSplitCat(null); }}>
-                    <Text style={{ color: c.negative, fontWeight: '600' }}>Remove</Text>
+              {(form?.kind === 'expense' || form?.kind === 'rule') && (
+                <View style={{ gap: 7 }}>
+                  <Text style={text}>Category</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Choose category, current ${cat}`}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      markDirty();
+                      setCategoryPickerVisible(true);
+                    }}
+                    style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
+                    <Text style={[text, { fontWeight: '600' }]}>{cats[cat]?.icon || '🏷️'}  {cat}</Text>
+                    <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
                   </Pressable>
-                )}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => { markDirty(); setSplitCategoryPickerVisible(true); }}
-                style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
-                <Text style={text}>{splitCat ? `${cats[splitCat]?.icon || '🏷️'}  ${splitCat}` : 'Choose a category to split'}</Text>
-                <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
-              </Pressable>
-              {splitCat && (
+                </View>
+              )}
+              {form?.kind === 'expense' && (cats[cat]?.subcategories || []).length > 0 && (
+                <>
+                  <Text style={text}>Subcategory</Text>
+                  <View style={s.wrap}>
+                    {cats[cat].subcategories.map(value =>
+                      selectChip(value, subcategory === value, () =>
+                        setSubcategory(subcategory === value ? '' : value)
+                      )
+                    )}
+                  </View>
+                </>
+              )}
+              {form?.kind === 'expense' && (
+                <>
+                  <Text style={text}>Merchant</Text>
+                  <MerchantPicker
+                    c={c}
+                    text={text}
+                    selectedMerchant={merchant}
+                    onSelect={value => { markDirty(); onSelectMerchant(value); }}
+                    customMerchants={customMerchants}
+                    recentMerchants={recentMerchants}
+                    favoriteMerchants={favoriteMerchants}
+                    onAddCustomMerchant={onAddCustomMerchant}
+                    onBrowse={onBrowseMerchants}
+                  />
+                </>
+              )}
+              {['goal', 'bill', 'debt'].includes(form?.kind) && (
                 <TextInput
                   style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-                  value={splitAmount}
-                  onChangeText={change(setSplitAmount)}
-                  keyboardType="decimal-pad"
-                  placeholder={`Amount for ${splitCat} (${currencyCode})`}
+                  value={name}
+                  onChangeText={change(setName)}
+                  placeholder="Name"
                   placeholderTextColor={c.muted}
                 />
               )}
-            </>
-          )}
-          {form?.kind === 'bill' && (
-            <>
-              <View style={s.wrap}>
-                {['once', 'monthly', 'yearly'].map(r =>
-                  selectChip(r[0].toUpperCase() + r.slice(1), repeat === r, () => setRepeat(r))
-                )}
-              </View>
-              <Text style={text}>Remind me on</Text>
-              <DateTimeRows label="Due date and time" value={due} onChange={change(setDue)} c={c} dark={dark} />
-            </>
-          )}
-          {chip('Save', true, submit)}
-          {chip('Cancel', false, closeForm)}
-        </ScrollView>
-      </KeyboardAvoidingView>
-      </BottomSheetView>
+              {form?.kind === 'rule' ? (
+                <TextInput
+                  style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+                  value={name}
+                  onChangeText={change(setName)}
+                  placeholder="Word, e.g. uber"
+                  placeholderTextColor={c.muted}
+                />
+              ) : (
+                <TextInput
+                  style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+                  value={amount}
+                  onChangeText={change(setAmount)}
+                  keyboardType="decimal-pad"
+                  placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : `Amount (${currencyCode})`}
+                  placeholderTextColor={c.muted}
+                />
+              )}
+              {(form?.kind === 'expense' || form?.kind === 'income') && (
+                <>
+                  <PaymentMethodPicker value={paymentMethod} onChange={change(setPaymentMethod)} c={c} />
+                  <TextInput
+                    style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+                    value={note}
+                    onChangeText={change(setNote)}
+                    placeholder="Note (optional)"
+                    placeholderTextColor={c.muted}
+                  />
+                  <DateTimeRows label="Date and time" value={entryDate} onChange={change(setEntryDate)} c={c} dark={dark} />
+                  {selectChip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
+                </>
+              )}
+              {form?.kind === 'expense' && (
+                <>
+                  <View style={[s.between, { marginTop: 2 }]}>
+                    <Text style={text}>Split category (optional)</Text>
+                    {splitCat && (
+                      <Pressable accessibilityRole="button" onPress={() => { markDirty(); setSplitCat(null); }}>
+                        <Text style={{ color: c.negative, fontWeight: '600' }}>Remove</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      markDirty();
+                      setSplitCategoryPickerVisible(true);
+                    }}
+                    style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
+                    <Text style={text}>{splitCat ? `${cats[splitCat]?.icon || '🏷️'}  ${splitCat}` : 'Choose a category to split'}</Text>
+                    <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
+                  </Pressable>
+                  {splitCat && (
+                    <TextInput
+                      style={[s.input, { backgroundColor: c.soft, color: c.text }]}
+                      value={splitAmount}
+                      onChangeText={change(setSplitAmount)}
+                      keyboardType="decimal-pad"
+                      placeholder={`Amount for ${splitCat} (${currencyCode})`}
+                      placeholderTextColor={c.muted}
+                    />
+                  )}
+                </>
+              )}
+              {form?.kind === 'bill' && (
+                <>
+                  <View style={s.wrap}>
+                    {['once', 'monthly', 'yearly'].map(r =>
+                      selectChip(r[0].toUpperCase() + r.slice(1), repeat === r, () => setRepeat(r))
+                    )}
+                  </View>
+                  <Text style={text}>Remind me on</Text>
+                  <DateTimeRows label="Due date and time" value={due} onChange={change(setDue)} c={c} dark={dark} />
+                </>
+              )}
+              {chip('Save', true, submit)}
+              {chip('Cancel', false, closeForm)}
+            </ScrollView>
+          </KeyboardAvoidingView>
+          <CategoryPicker
+            visible={categoryPickerVisible}
+            categories={cats}
+            selected={cat}
+            c={c}
+            accent={c.accent}
+            title="Choose category"
+            onSelect={value => { markDirty(); setCat(value); }}
+            onClose={() => setCategoryPickerVisible(false)}
+          />
+          <CategoryPicker
+            visible={splitCategoryPickerVisible}
+            categories={cats}
+            selected={splitCat}
+            c={c}
+            accent={c.accent}
+            title="Split category"
+            onSelect={value => { markDirty(); setSplitCat(value); }}
+            onClose={() => setSplitCategoryPickerVisible(false)}
+          />
+        </BottomSheetView>
       </BottomSheetModal>
-      <CategoryPicker
-        visible={categoryPickerVisible}
-        categories={cats}
-        selected={cat}
-        c={c}
-        accent={c.accent}
-        title="Choose category"
-        onSelect={value => { markDirty(); setCat(value); }}
-        onClose={() => setCategoryPickerVisible(false)}
-      />
-      <CategoryPicker
-        visible={splitCategoryPickerVisible}
-        categories={cats}
-        selected={splitCat}
-        c={c}
-        accent={c.accent}
-        title="Split category"
-        onSelect={value => { markDirty(); setSplitCat(value); }}
-        onClose={() => setSplitCategoryPickerVisible(false)}
-      />
     </>
   );
 }

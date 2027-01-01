@@ -1,5 +1,6 @@
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { MotionPressable, Slide } from './AnimatedUI';
 
 export function TransactionDetails({ transaction, c, money, onClose, onEdit, onDuplicate, onDelete }) {
@@ -7,8 +8,9 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
   const date = new Date(transaction.date);
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
           <MotionPressable accessibilityRole="button" hitSlop={10} onPress={onClose}>
             <Text style={{ color: c.accent, fontSize: 17 }}>Close</Text>

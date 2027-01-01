@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { groupCategories } from '../utils/categories';
 
 export function CategoryPicker({ visible, categories, selected, c, accent, title, onSelect, onClose }) {
@@ -22,9 +21,17 @@ export function CategoryPicker({ visible, categories, selected, c, accent, title
     onClose();
   };
 
+  if (!visible) return null;
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+    <View style={styles.overlay} pointerEvents="box-none">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close category picker"
+        onPress={close}
+        style={styles.backdrop}
+      />
+      <View style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.header}>
           <Pressable accessibilityRole="button" onPress={close} hitSlop={10}>
             <Text style={{ color: accent, fontSize: 17 }}>Cancel</Text>
@@ -74,13 +81,15 @@ export function CategoryPicker({ visible, categories, selected, c, accent, title
             </View>
           ))}
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+      </View>
+    </View>
   );
 }
 
 const styles = {
-  screen: { flex: 1 },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.36)' },
+  screen: { flex: 1, zIndex: 1 },
   header: { minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20 },
   search: { marginHorizontal: 20, marginVertical: 10, borderRadius: 13, padding: 13, fontSize: 16 },
   list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 44, gap: 16 },
