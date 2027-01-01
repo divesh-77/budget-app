@@ -14,7 +14,7 @@ import { Profile } from './components/Profile';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
-import { duplicateTransaction, filterAndSortTransactions } from './utils/transactions';
+import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory, resolveTransactionCategory } from './utils/transactions';
 
 const GREEN = COLORS.green;
 const RED = COLORS.red;
@@ -45,6 +45,7 @@ export default function Budget({ tab }) {
   });
   const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
   const [subcategory, setSubcategory] = useState('');
+  const [manualCategory, setManualCategory] = useState(false);
 
   useEffect(() => {
     if (data) setTheme(data.dark);
@@ -76,19 +77,26 @@ export default function Budget({ tab }) {
     setEntryDate(new Date());
     setRepeat('monthly');
     setSubcategory('');
+    setManualCategory(false);
+    if (!CATS[cat]) setCat(getDefaultExpenseCategory(CATS));
     setForm({ kind, goal });
   };
   const openTransaction = transaction => setSelectedTransaction(transaction);
   const editTransaction = transaction => {
     setSelectedTransaction(null);
     setAmount(String(transaction.amount));
-    setCat(transaction.category);
+    setCat(
+      transaction.type === 'income' || !CATS[transaction.category]
+        ? getDefaultExpenseCategory(CATS)
+        : transaction.category
+    );
     setNote(transaction.note || '');
     setEntryDate(new Date(transaction.date));
     setFav(false);
     setSplitCat(null);
     setSplitAmount('');
     setSubcategory(transaction.subcategory || '');
+    setManualCategory(true);
     setForm({ kind: transaction.type, item: transaction });
   };
   const deleteTransaction = transaction => {
@@ -158,17 +166,33 @@ export default function Budget({ tab }) {
       if (!name.trim()) return Alert.alert('Enter a word to match');
       save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
     } else if (form.item) {
-      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
-      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      const category = resolveTransactionCategory({
+        type: kind,
+        selectedCategory: cat,
+        note,
+        rules: data.rules || [],
+        categories: CATS,
+        manualOverride: manualCategory,
+      });
       save({
-        items: data.items.map(item => item.id === form.item.id
-          ? { ...item, type: kind, category, subcategory: subcategory || null, amount: value, note: note.trim(), date: entryDate.toISOString() }
-          : item),
+        items: applyTransactionEdit(data.items, form.item.id, {
+          type: kind,
+          category,
+          subcategory,
+          amount: value,
+          note,
+          date: entryDate.toISOString(),
+        }),
       });
     } else {
-      // A matching rule wins over the picked category
-      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
-      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      const category = resolveTransactionCategory({
+        type: kind,
+        selectedCategory: cat,
+        note,
+        rules: data.rules || [],
+        categories: CATS,
+        manualOverride: manualCategory,
+      });
       const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString() };
       const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
@@ -605,10 +629,19 @@ export default function Budget({ tab }) {
             <Text style={[text, s.center]}>{{ payday: 'Your payday', bill: 'New bill', debt: 'New debt', pay: 'Record payment', rule: 'New rule', limit: 'Category limit', budget: 'Monthly budget', goal: 'New goal', deposit: 'Add to goal', expense: 'New expense', income: 'New income' }[form?.kind]}</Text>
             {(form?.kind === 'expense' || form?.kind === 'income') && (
               <View style={s.wrap}>
-                {['expense', 'income'].map(k => chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () => setForm({ kind: k })))}
+                {['expense', 'income'].map(k => chip(k === 'expense' ? 'Expense' : 'Income', form.kind === k, () => {
+                  setForm(current => ({ ...current, kind: k }));
+                  if (k === 'income') {
+                    setSubcategory('');
+                    setSplitCat(null);
+                    setSplitAmount('');
+                  } else if (!CATS[cat]) {
+                    setCat(getDefaultExpenseCategory(CATS));
+                  }
+                }))}
               </View>
             )}
-            {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => setCat(k)))}</View>}
+            {(form?.kind === 'expense' || form?.kind === 'rule') && <View style={s.wrap}>{Object.keys(CATS).map(k => chip(k, cat === k, () => { setCat(k); setManualCategory(true); setSubcategory(''); }))}</View>}
             {form?.kind === 'expense' && (CATS[cat]?.subcategories || []).length > 0 && (
               <>
                 <Text style={text}>Subcategory</Text>

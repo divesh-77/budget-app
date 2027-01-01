@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  applyTransactionEdit,
+  buildEditedTransaction,
+  getDefaultExpenseCategory,
+  resolveTransactionCategory,
+} from '../src/utils/transactions.js';
+
+const CATEGORIES = {
+  Food: { name: 'Food' },
+  Transport: { name: 'Transport' },
+  Bills: { name: 'Bills' },
+};
+
+test('resolveTransactionCategory respects manual selection over rules', () => {
+  const rules = [{ id: '1', word: 'uber', category: 'Transport' }];
+  const manual = resolveTransactionCategory({
+    type: 'expense',
+    selectedCategory: 'Food',
+    note: 'Uber Eats dinner',
+    rules,
+    categories: CATEGORIES,
+    manualOverride: true,
+  });
+  assert.equal(manual, 'Food');
+
+  const auto = resolveTransactionCategory({
+    type: 'expense',
+    selectedCategory: 'Food',
+    note: 'Uber ride',
+    rules,
+    categories: CATEGORIES,
+    manualOverride: false,
+  });
+  assert.equal(auto, 'Transport');
+});
+
+test('resolveTransactionCategory forces Income for income type and validates expense categories', () => {
+  assert.equal(
+    resolveTransactionCategory({
+      type: 'income',
+      selectedCategory: 'Food',
+      note: 'salary',
+      rules: [{ word: 'salary', category: 'Bills' }],
+      categories: CATEGORIES,
+      manualOverride: false,
+    }),
+    'Income'
+  );
+
+  assert.equal(
+    resolveTransactionCategory({
+      type: 'expense',
+      selectedCategory: 'Income',
+      note: '',
+      rules: [],
+      categories: CATEGORIES,
+      manualOverride: true,
+    }),
+    getDefaultExpenseCategory(CATEGORIES)
+  );
+});
+
+test('applyTransactionEdit preserves id and prevents duplicate records when switching type', () => {
+  const items = [
+    { id: 'tx-1', type: 'expense', category: 'Food', subcategory: 'Lunch', amount: 1500, note: 'Rice', date: '2027-01-01T10:00:00.000Z' },
+    { id: 'tx-2', type: 'income', category: 'Income', subcategory: null, amount: 50000, note: 'Salary', date: '2027-01-01T08:00:00.000Z' },
+  ];
+
+  const updated = applyTransactionEdit(items, 'tx-1', {
+    type: 'income',
+    category: 'Income',
+    subcategory: 'Lunch',
+    amount: 2000,
+    note: 'Refund',
+    date: '2027-01-01T11:00:00.000Z',
+  });
+
+  assert.equal(updated.length, 2);
+  assert.equal(updated[0].id, 'tx-1');
+  assert.equal(updated[0].type, 'income');
+  assert.equal(updated[0].category, 'Income');
+  assert.equal(updated[0].subcategory, null);
+  assert.equal(updated[0].amount, 2000);
+});
+
+test('buildEditedTransaction trims note and keeps existing fields', () => {
+  const edited = buildEditedTransaction(
+    { id: 'a1', type: 'expense', checked: true },
+    { type: 'expense', category: 'Bills', subcategory: 'CEB', amount: 4200, note: '  Jan bill  ', date: '2027-01-01T00:00:00.000Z' }
+  );
+  assert.equal(edited.id, 'a1');
+  assert.equal(edited.checked, true);
+  assert.equal(edited.note, 'Jan bill');
+});

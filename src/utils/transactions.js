@@ -35,3 +35,52 @@ export function duplicateTransaction(item) {
     date: new Date().toISOString(),
   };
 }
+
+export function getDefaultExpenseCategory(categories = {}) {
+  if (categories.Food) return 'Food';
+  const keys = Object.keys(categories);
+  return keys[0] || 'Other';
+}
+
+export function resolveTransactionCategory({
+  type,
+  selectedCategory,
+  note = '',
+  rules = [],
+  categories = {},
+  manualOverride = false,
+}) {
+  if (type === 'income') return 'Income';
+  const validSelected = categories[selectedCategory]
+    ? selectedCategory
+    : getDefaultExpenseCategory(categories);
+  if (manualOverride) return validSelected;
+
+  const cleanNote = String(note || '').toLowerCase();
+  const match = rules.find(rule => rule?.word && cleanNote.includes(String(rule.word).toLowerCase()));
+  if (match && categories[match.category]) return match.category;
+  return validSelected;
+}
+
+export function buildEditedTransaction(existing, updates) {
+  const type = updates.type || existing.type;
+  return {
+    ...existing,
+    type,
+    category: type === 'income' ? 'Income' : updates.category,
+    subcategory: type === 'income' ? null : (updates.subcategory || null),
+    amount: updates.amount,
+    note: String(updates.note || '').trim(),
+    date: updates.date,
+  };
+}
+
+export function applyTransactionEdit(items, existingId, updates) {
+  let updated = false;
+  const next = items.map(item => {
+    if (item.id !== existingId) return item;
+    updated = true;
+    return buildEditedTransaction(item, updates);
+  });
+  return updated ? next : items;
+}
