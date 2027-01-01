@@ -1,3 +1,4 @@
+import {original} from "../utils/rates";
 import { AccountPicker } from './AccountPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -141,7 +142,7 @@ export function CommitmentManager({
             category: 'Buy Now, Pay Later',
             subcategory: provider,
             merchant: name.trim() || provider,
-            accountId,amount: downLkr,
+            accountId,conversion:original(down,preferences),amount: downLkr,
             note: `${provider} down payment`,
             date: new Date().toISOString(),
             paymentMethod: 'Cash',
@@ -170,7 +171,7 @@ export function CommitmentManager({
         save(current => ({ ...current, subscriptions: [subscription, ...(current.subscriptions || [])] }));
       } else if (formType === 'payment' && selectedPlan) {
         const payment = toBaseCurrency(value, preferences);
-        logBnplPayment(selectedPlan.id, payment,accountId);
+        logBnplPayment(selectedPlan.id, payment,accountId,original(value,preferences));
       }
       clearDirty();
       setFormType(null);

@@ -1,3 +1,5 @@
+import {original} from './utils/rates';
+import {RateSource} from './components/RateSource';
 import { notice, restore } from './utils/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, useColorScheme, View } from 'react-native';
@@ -148,6 +150,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
     setForm({
       kind: transaction.type,
       item: transaction,
+      initialAmount:String(Math.round(fromBaseCurrency(transaction.amount,preferences.defaultCurrency,preferences.exchangeRates)*100)/100),
       sessionId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     });
   };
@@ -235,7 +238,8 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           type: kind,
           category,
           subcategory,
-          amount: value,
+          amount: Number(amount)===Number(form.initialAmount)?form.item.amount:value,
+          ...(Number(amount)!==Number(form.initialAmount)&&{conversion:original(enteredAmount,preferences)}),
           note,
           date: entryDate.toISOString(),
           merchant: editedMerchant || null,
@@ -257,12 +261,12 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
-      const added = [{ ...base, id, category, amount: value - part }];
-      if (part) added.push({ ...base, id: id + 's', category: splitCat, amount: part });
+      const added = [{ ...base, id, category, conversion:original(enteredAmount-enteredPart,preferences), amount: Math.round((value-part)*100)/100 }];
+      if (part) added.push({ ...base, id: id + 's', category: splitCat, conversion:original(enteredPart,preferences),amount: part });
       const favorites = data.favorites || [];
       save({
         items: [...added, ...data.items],
-        favorites: fav ? [...favorites, { accountId,id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
+        favorites: fav ? [...favorites, { accountId,id,conversion:original(enteredAmount,preferences), type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
         ...(transactionMerchant && { recentMerchants: [transactionMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== transactionMerchant.toLowerCase())].slice(0, 6) }),
       });
     }
@@ -333,7 +337,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       save({ bills: bills.filter(x => x.id !== b.id) });
     });
 
-  const logBnplPayment = (planId, amountLkr, accountId) => {
+  const logBnplPayment = (planId, amountLkr, accountId, conversion) => {
     const plan = (data.bnplPlans || []).find(item => item.id === planId);
     if (!plan) return Alert.alert('Plan not found', 'Refresh the Plan screen and try again.');
     const outstanding = (plan.schedule || []).reduce(
@@ -347,6 +351,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       id: `bnpl-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: 'expense',
       category: 'Buy Now, Pay Later',
+      conversion,
       subcategory: plan.provider,
       merchant: plan.merchant || plan.provider,
       amount: amountLkr,
@@ -395,6 +400,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       note: `${subscription.name} subscription payment`,
       date: new Date().toISOString(),
       accountId, paymentMethod: 'Cash',
+      conversion:original(subscription.amount,{...preferences,defaultCurrency:subscription.currency}),
       subscriptionPaymentKey: billingKey,
     };
     save(current => {
@@ -467,6 +473,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
               {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
               {tab === 'Settings' && <SettingsTab key={routePage || 'settings'} page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
             </Slide>
+            {preferences.automatic && <RateSource c={c}/>}
           </ScrollView>
         )}
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />

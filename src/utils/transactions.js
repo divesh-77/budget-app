@@ -89,6 +89,7 @@ export function buildEditedTransaction(existing, updates) {
   const type = updates.type || existing.type;
   return {
     ...existing,
+    ...(updates.conversion && {conversion:updates.conversion}),
     ...(updates.accountId && { accountId: updates.accountId }),
     type,
     category: type === 'income' ? 'Income' : updates.category,

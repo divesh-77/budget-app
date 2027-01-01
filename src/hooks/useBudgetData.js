@@ -1,5 +1,6 @@
+import {fetchRates,stale,withRates} from '../utils/rates';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Appearance, Platform } from 'react-native';
+import { Alert, AppState, Appearance, Platform } from 'react-native';
 import { loadBudgetData, saveBudgetData } from '../storage/budgetStorage';
 import { applyBudgetChange } from '../utils/budgetData';
 
@@ -71,7 +72,35 @@ export function BudgetDataProvider({ children }) {
     []
   );
 
-  const value = useMemo(() => ({ data, save, persist, setTheme }), [data, save, persist, setTheme]);
+  const [rateStatus,status]=useState('');
+  const busy=useRef(false);
+  const retry=useRef(0);
+  const refresh=useCallback(async (manual=false)=>{
+    if(!dataRef.current||busy.current||(!manual&&(!stale(dataRef.current.preferences)||Date.now()<retry.current)))return;
+    busy.current=true;
+    retry.current=Date.now()+3600000;
+    status('Refreshing…');
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+      const quote=await fetchRates(fetch,controller.signal);
+      save(d=>({...d,preferences:withRates(d.preferences,quote)}));
+      status('Updated');
+    }catch{
+      status('Refresh failed. Saved rates are unchanged.');
+    }finally{
+      clearTimeout(timeout);
+      busy.current=false;
+    }
+  },[save]);
+  const ready=!!data;
+  useEffect(()=>{
+    if(!ready)return;
+    const startup=setTimeout(()=>refresh(),0);
+    const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh()});
+    return ()=>{clearTimeout(startup);sub.remove()};
+  },[ready,refresh]);
+  const value = useMemo(() => ({ data, save, persist, setTheme, refresh, rateStatus }), [data, save, persist, setTheme, refresh, rateStatus]);
   return <BudgetDataContext.Provider value={value}>{children}</BudgetDataContext.Provider>;
 }
 

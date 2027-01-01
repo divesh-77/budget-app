@@ -1,3 +1,4 @@
+import {RateSource} from '../../components/RateSource';
 import { useState } from 'react';
 import {
   Alert,
@@ -142,6 +143,7 @@ function AccountPage({ data, mode, id }) {
         <View style={wrap}>{button('‹ Back', () => router.back())}</View>
         {label(title, 28)}
         {body}
+        {p.automatic && <RateSource c={c}/>}
       </ScrollView>
     </SafeAreaView>
   );

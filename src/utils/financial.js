@@ -17,7 +17,8 @@ export const toBaseCurrency = (amount, preferences = {}) => {
 export const fromBaseCurrency = (amount, currency, exchangeRates = {}) => {
   if (!currency || currency === CURRENCY.code) return Number(amount);
   const rate = Number(exchangeRates[currency]);
-  return Number.isFinite(rate) && rate > 0 ? Number(amount) / rate : Number(amount);
+  if (!Number.isFinite(rate) || rate <= 0) throw RangeError('Missing rate for '+currency);
+  return Number(amount) / rate;
 };
 
 function formatCurrencyAmount(amount, currency, format, exchangeRates) {

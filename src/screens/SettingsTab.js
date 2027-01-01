@@ -1,3 +1,6 @@
+import {RateSource} from '../components/RateSource';
+import {useBudgetData} from '../hooks/useBudgetData';
+import {stale} from '../utils/rates';
 import {initialAccounts} from "../utils/accounts";
 import { useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
@@ -48,6 +51,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
   const router = useRouter();
   const data = { ...sourceData, ...theme, accent };
   const preferences = data.preferences || DEFAULT_PREFERENCES;
+  const {refresh,rateStatus}=useBudgetData();
   const exchangeRates = preferences.exchangeRates || { LKR: 1 };
   const [rateDrafts, setRateDrafts] = useState({});
   const [themeDraft, setThemeDraft] = useState(
@@ -56,7 +60,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
   const [themeMode, setThemeMode] = useState(() => data.dark ? 'dark' : 'light');
   const [themeError, setThemeError] = useState('');
   const updatePreferences = change =>
-    save({ preferences: { ...preferences, ...change } });
+    save(d=>({...d,preferences:{...d.preferences,...change}}));
   const selectedPreset = THEME_PRESETS.find(item => item.id === preferences.themeId);
   const selectedThemeName = preferences.themeId === 'custom' ? 'Custom' : selectedPreset?.name || 'Ocean';
   const selectedAccent = ACCENT_COLORS.find(color => color.value === preferences.accentColor)
@@ -306,7 +310,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         {page === 'currency' && (
           <>
             <Text style={[text, styles.secondary, styles.pageDescription]}>
-              Your saved amounts stay in LKR. New amounts are converted using the manual rates below.
+              Your saved amounts stay in LKR. New amounts are converted using your latest rates.
             </Text>
             <SettingsGroup title="DISPLAY CURRENCY" c={data}>
               {CURRENCIES.map((currency, index) => {
@@ -315,7 +319,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
                   <ChoiceRow
                     key={currency.code}
                     label={`${currency.code}  ·  ${currency.name}`}
-                    detail={!configured ? 'Add a manual rate to use this currency' : undefined}
+                    detail={!configured ? 'Refresh rates to use this currency' : undefined}
                     selected={preferences.defaultCurrency === currency.code}
                     onPress={() => {
                       if (!configured) {
@@ -352,7 +356,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
                   <ChoiceRow
                     key={currency.code}
                     label={`${currency.code}  ·  ${currency.name}`}
-                    detail={!configured ? 'Set a manual rate to enable' : undefined}
+                    detail={!configured ? 'Refresh rates to enable' : undefined}
                     selected={selected}
                     disabled={!configured}
                     onPress={() => {
@@ -377,16 +381,28 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         {page === 'exchangeRates' && (
           <>
             <Text style={[text, styles.secondary, styles.pageDescription]}>
-              Enter how many LKR equal one unit of another currency. Rates are stored on this device and are never refreshed online.
+              Daily rates · {preferences.rateTime?new Date(preferences.rateTime).toLocaleString():'No cache'} {stale(preferences)?'· Stale':''}
             </Text>
-            <SettingsGroup title="MANUAL RATES · LKR PER UNIT" c={data}>
+            <RateSource c={data}/>
+            <Pressable onPress={()=>refresh(true)}><Text style={{color:accent,paddingVertical:12}}>Refresh Now</Text></Pressable>
+            <Text style={text}>{rateStatus}</Text>
+            <Text style={text}>Save a manual override or tap Auto to return to daily quotes.
+            </Text>
+            <SettingsGroup title="RATES · LKR PER UNIT" c={data}>
               {CURRENCIES.filter(currency => currency.code !== 'LKR').map(currency => {
                 const value = rateDrafts[currency.code] ?? String(exchangeRates[currency.code] || '');
                 return (
                   <View key={currency.code} style={[styles.rateRow, { borderBottomColor: data.dark ? '#303442' : '#ECEEF2' }]}>
                     <View style={styles.rateHeading}>
                       <Text style={[text, { fontWeight: '600' }]}>{currency.code}</Text>
-                      <Text style={[text, styles.secondary]}>{currency.name}</Text>
+                      <Text style={[text, styles.secondary]}> {currency.name}</Text>
+                      {preferences.overrides?.[currency.code]&&<Pressable onPress={()=>{
+                        if(!preferences.automatic?.[currency.code])return Alert.alert('Refresh first');
+                        const overrides={...preferences.overrides};
+                        delete overrides[currency.code];
+                        updatePreferences({overrides,exchangeRates:{...preferences.automatic,...overrides}});
+                        setRateDrafts(d=>({...d,[currency.code]:undefined}));
+                      }}><Text style={{color:accent}}>Manual · Auto</Text></Pressable>}
                     </View>
                     <TextInput
                       accessibilityLabel={`LKR per one ${currency.code}`}
@@ -441,7 +457,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
       Alert.alert('Enter a valid rate', `Enter a positive LKR value for one ${code}.`);
       return;
     }
-    updatePreferences({ exchangeRates: { ...exchangeRates, [code]: rate } });
+    updatePreferences({ overrides:{...(preferences.overrides??exchangeRates),[code]:rate}, exchangeRates: { ...exchangeRates, [code]: rate } });
     setRateDrafts(current => ({ ...current, [code]: String(rate) }));
   }
 
@@ -462,7 +478,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         <SettingRow icon="$" title="Default currency" detail={currentCurrency.name} value={currentCurrency.code} onPress={() => openPage('currency')} c={data} />
         <SettingRow icon="↔" title="Currency display" detail="Choose symbols or currency codes" value="Format" onPress={() => openPage('currencyFormat')} c={data} />
         <SettingRow icon="＋" title="Secondary currencies" detail="Show converted amounts" value={`${preferences.secondaryCurrencies.length} selected`} onPress={() => openPage('secondaryCurrencies')} c={data} />
-        <SettingRow icon="⌁" title="Exchange rates" detail="Manage private, manual rates" value="Manual" onPress={() => openPage('exchangeRates')} c={data} last />
+        <SettingRow icon="⌁" title="Exchange rates" detail="Daily quotes and overrides" value={stale(preferences)?"Stale":"Daily"} onPress={() => openPage('exchangeRates')} c={data} last />
       </SettingsGroup>
       <SettingsGroup title="DATA & PRIVACY" c={data}>
         <SettingRow icon="⌕" title="Category rules" detail="Review automatic categorization" value={`${(data.rules || []).length}`} onPress={() => openPage('rules')} c={data} />
