@@ -1,3 +1,4 @@
+import {AllowanceManager} from '../components/AllowanceOverview';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { PressButton as Pressable, Tap } from '../components/AnimatedUI';
@@ -59,6 +60,7 @@ export function GoalsTab(props) {
     logBnplPayment,
   } = props;
   const router = useRouter();
+  const visible = preferences.amountsVisible !== false;
   const goals = data.goals || [];
   const debts = data.debts || [];
   const bnplSummary = getBnplSummary(data.bnplPlans || []);
@@ -104,10 +106,11 @@ export function GoalsTab(props) {
             onPress={() => router.push(`/goals/${feature.name.toLowerCase()}`)}
           />
         ))}
+        <PlanFeatureCard feature={{name:'Allowance',description:'Expected and received funds',icon:'◷'}} count={data.allowances?.length||0} c={c} accent={accent} onPress={()=>router.push('/goals/allowance')}/>
         {goals.length > 0 && (
           <View style={card}>
             {row('Goal progress', `${money(saved)} / ${money(target)}`)}
-            {bar(target > 0 ? saved / target : 0, green)}
+            {visible && bar(target > 0 ? saved / target : 0, green)}
           </View>
         )}
         <View style={styles.quickAction}>
@@ -126,6 +129,7 @@ export function GoalsTab(props) {
         <Text style={[text, { fontSize: 19, fontWeight: '700' }]}>{view}</Text>
         <View style={{ width: 48 }} />
       </View>
+      {view === 'Allowance' && <AllowanceManager {...{data,c,money}}/>}
       {view === 'Goals' && (
         <>
           {chip('+ New goal', true, () => open('goal'))}
@@ -137,7 +141,7 @@ export function GoalsTab(props) {
               onPress={() => open('deposit', goal.id)}
               onLongPress={() => confirmDelete(() => save({ goals: goals.filter(item => item.id !== goal.id) }))}>
               {row(goal.name, `${money(goal.saved)} / ${money(goal.target)}`)}
-              {bar(goal.target > 0 ? goal.saved / goal.target : 0, green)}
+              {visible && bar(goal.target > 0 ? goal.saved / goal.target : 0, green)}
             </Tap>
           ))}
           {goals.length > 0 && <Text style={[text, styles.hint]}>Tap a goal to add money. Press and hold to delete.</Text>}
@@ -175,7 +179,7 @@ export function GoalsTab(props) {
               onPress={() => open('pay', debt.id)}
               onLongPress={() => confirmDelete(() => save({ debts: debts.filter(item => item.id !== debt.id) }))}>
               {row(debt.name, `${money(debt.total - debt.paid)} left`)}
-              {bar(debt.total > 0 ? debt.paid / debt.total : 0, green)}
+              {visible && bar(debt.total > 0 ? debt.paid / debt.total : 0, green)}
             </Tap>
           ))}
           {debts.length > 0 && <Text style={[text, styles.hint]}>Tap a debt to record a payment.</Text>}

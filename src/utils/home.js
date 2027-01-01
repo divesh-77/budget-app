@@ -12,12 +12,14 @@ export const titles = {
   bnpl: 'BNPL commitments',
   goals: 'Savings goals',
   payday: 'Payday',
+  allowance: 'Allowance overview',
 };
 const ids = Object.keys(titles);
 export function homeLayout(saved) {
   const valid = (id) => ids.includes(id);
   const order = Array.isArray(saved?.order) ? saved.order.filter(valid) : [];
   const hidden = Array.isArray(saved?.hidden) ? saved.hidden.filter(valid) : [];
+  if (!order.includes('allowance')) hidden.push('allowance');
   return {
     version: 1,
     order: [...new Set([...order, ...ids])],

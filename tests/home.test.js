@@ -48,7 +48,7 @@ test('one activity module, versioned order, visibility and financial records sur
  assert.deepEqual(loaded.items,d.items);
  assert.equal(loaded.preferences.themeId,'forest');
  assert.deepEqual(homeLayout({order:['activity','activity','old']}).order,next.order);
- assert.deepEqual(groups(base.order.reduce(toggleModule,base)),[]);
+ assert.deepEqual(groups(base.order.filter(id=>!base.hidden.includes(id)).reduce(toggleModule,base)),[]);
 });
 test('only upcoming bills are shown, with recurring dates rolled forward',()=>{
  const items=upcoming([{repeat:'once',date:'2020-01-01'},{day:2,repeat:'monthly',date:'2020-01-02'}],new Date(2026,11,25));
