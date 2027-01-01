@@ -1,3 +1,5 @@
+import { AllowanceOverview } from '../components/AllowanceOverview';
+import { AccountCard } from '../components/AccountCard';
 import { groups, upcoming } from '../utils/home';
 import { ProgressBar } from '../components/FinancialCards';
 import { Fragment, useState } from 'react';
@@ -6,7 +8,12 @@ import { AccountPicker } from '../components/AccountPicker';
 import { router } from 'expo-router';
 import { balances } from '../utils/accounts';
 import { ScrollView, Text, View } from 'react-native';
-import { PressButton as Pressable, ValueText, LedgerMotion, Tap } from '../components/AnimatedUI';
+import {
+  PressButton as Pressable,
+  ValueText,
+  LedgerMotion,
+  Tap,
+} from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
@@ -55,6 +62,7 @@ export function DashboardTab({
   );
   const bills = upcoming(data.bills || []).slice(0, 3);
   const sections = {
+    allowance: <AllowanceOverview data={data} c={c} money={money} />,
     quote: (
       <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>
         {quote}
@@ -64,7 +72,9 @@ export function DashboardTab({
       <Tap onPress={() => router.push('/accounts')} style={{ gap: 8 }}>
         <Text style={[text, styles.label]}>RECORDED BALANCE ›</Text>
         <LedgerMotion key={combined}>
-          <ValueText style={[s.title, { color: c.text }]}>{money(combined)}</ValueText>
+          <ValueText style={[s.title, { color: c.text }]}>
+            {money(combined)}
+          </ValueText>
         </LedgerMotion>
       </Tap>
     ),
@@ -127,6 +137,7 @@ export function DashboardTab({
       <>
         <SectionHeading
           title="Accounts"
+          subtitle="Recorded balances"
           action="Manage"
           onPress={() => router.push('/accounts')}
           text={text}
@@ -140,23 +151,20 @@ export function DashboardTab({
           {data.accounts
             .filter((a) => !a.archived)
             .map((a) => (
-              <Tap
+              <AccountCard
                 key={a.id}
+                compact
+                account={a}
+                c={c}
+                balance={money(byId[a.id])}
+                primary={a.id === data.defaultAccount}
                 onPress={() =>
                   router.push({
                     pathname: '/accounts',
                     params: { mode: 'detail', id: a.id },
                   })
                 }
-                style={[card, { paddingVertical: 13, maxWidth: 210, gap: 5 }]}
-              >
-                <Text style={[text, styles.secondary]} numberOfLines={1}>
-                  <Text style={{ color: a.color }}>●</Text> {a.icon} {a.name}
-                </Text>
-                <Text style={[text, { fontWeight: '700' }]}>
-                  {money(byId[a.id])}
-                </Text>
-              </Tap>
+              />
             ))}
         </ScrollView>
       </>
@@ -180,9 +188,10 @@ export function DashboardTab({
               onPress={() => logFavorite(f)}
               onLongPress={() =>
                 confirmDelete(() =>
-                  save({
-                    favorites: data.favorites.filter((x) => x.id !== f.id),
-                  }),
+                  save((d) => ({
+                    ...d,
+                    favorites: d.favorites.filter((x) => x.id !== f.id),
+                  })),
                 )
               }
             >
@@ -295,7 +304,9 @@ function Metric({ label, value, color, text }) {
   return (
     <View style={{ flex: 1, gap: 4 }}>
       <Text style={[text, styles.secondary]}>{label}</Text>
-      <ValueText style={{ color, fontWeight: '700', fontSize: 16 }}>{value}</ValueText>
+      <ValueText style={{ color, fontWeight: '700', fontSize: 16 }}>
+        {value}
+      </ValueText>
     </View>
   );
 }

@@ -1,5 +1,6 @@
-import {RateSource} from '../../components/RateSource';
-import { useState } from 'react';
+import { AccountCard } from '../../components/AccountCard';
+import { RateSource } from '../../components/RateSource';
+import { useState, useRef } from 'react';
 import {
   Alert,
   ScrollView,
@@ -18,25 +19,67 @@ import {
   providers,
   reconcile,
   transfer,
+  correctTransfer,
+  deleteTransfer,
 } from '../../utils/accounts';
-import { formatMoney, sumAmounts, toBaseCurrency } from '../../utils/financial';
+import {
+  formatColomboDate,
+  formatMoney,
+  sumAmounts,
+  toBaseCurrency,
+} from '../../utils/financial';
 import { activity } from '../../utils/activity';
 import { CURRENCIES } from '../../constants/preferences';
-import { Tap } from '../../components/AnimatedUI';
+import { LedgerMotion, Tap } from '../../components/AnimatedUI';
 import { AccountPicker } from '../../components/AccountPicker';
 import { Activity } from '../../components/Activity';
 
+function useAccountSave() {
+  const lock = useRef(false);
+  const [saving, setSaving] = useState(false);
+  async function run(operation) {
+    if (lock.current) return;
+    lock.current = true;
+    setSaving(true);
+    try {
+      await operation();
+      router.back();
+    } catch (e) {
+      lock.current = false;
+      setSaving(false);
+      Alert.alert('Check details', e.message);
+    }
+  }
+  return { run, saving };
+}
 function go(mode, id = '') {
   router.push({ pathname: '/accounts', params: { mode, id } });
 }
 export default function Accounts() {
   const { data } = useBudgetData();
-  const { mode, id } = useLocalSearchParams();
+  const { mode, id, transferId } = useLocalSearchParams();
   if (!data) return null;
-  return <AccountPage data={data} mode={mode} id={id} key={mode + id} />;
+  return (
+    <AccountPage
+      data={data}
+      mode={mode}
+      id={id}
+      transferId={transferId}
+      key={mode + id + transferId}
+    />
+  );
 }
-function AccountPage({ data, mode, id }) {
-  const { save } = useBudgetData();
+function AccountPage({ data, mode, id, transferId }) {
+  const { save, persist } = useBudgetData();
+  const previous = data.transfers.find((t) => t.id === transferId);
+  const { run, saving } = useAccountSave();
+
+  const [manage, setManage] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [source, setSource] = useState(previous?.from || id);
+  const [key] = useState(
+    () => Date.now() + '-' + Math.random().toString(36).slice(2),
+  );
   const { accounts, preferences: p } = data;
   const c = resolveTheme(p, useColorScheme());
   const { combined, byId } = balances(data);
@@ -57,10 +100,20 @@ function AccountPage({ data, mode, id }) {
   const [amount, enter] = useState(
     current && mode === 'edit'
       ? String(current.openingOriginal ?? current.opening)
+      : previous
+        ? String(previous.amount)
+        : '',
+  );
+  const [fee, charge] = useState(
+    previous
+      ? String(
+          previous.fee ??
+            data.items.find((i) => i.id === previous.id + '-fee')?.amount ??
+            0,
+        )
       : '',
   );
-  const [fee, charge] = useState('');
-  const [to, choose] = useState('');
+  const [to, choose] = useState(previous?.to || '');
   const [period, filter] = useState('30D');
   const [all, showAll] = useState(false);
   const hidden = p.amountsVisible === false;
@@ -93,6 +146,8 @@ function AccountPage({ data, mode, id }) {
   const button = (s, fn, on = false) => (
     <Tap
       key={s}
+      disabled={saving}
+      accessibilityRole="button"
       style={{
         padding: 12,
         borderRadius: 14,
@@ -101,7 +156,7 @@ function AccountPage({ data, mode, id }) {
       onPress={fn}
     >
       <Text style={{ color: on ? c.accentText : c.text, fontWeight: '600' }}>
-        {s}
+        {saving && fn === commit ? 'Saving…' : s}
       </Text>
     </Tap>
   );
@@ -111,6 +166,7 @@ function AccountPage({ data, mode, id }) {
       <TextInput
         accessibilityLabel={title}
         value={value}
+        secureTextEntry={hidden && numeric}
         onChangeText={onChangeText}
         keyboardType={numeric ? 'numbers-and-punctuation' : 'default'}
         style={{
@@ -143,14 +199,20 @@ function AccountPage({ data, mode, id }) {
         <View style={wrap}>{button('‹ Back', () => router.back())}</View>
         {label(title, 28)}
         {body}
-        {p.automatic && <RateSource c={c}/>}
+        {p.automatic && <RateSource c={c} />}
       </ScrollView>
     </SafeAreaView>
   );
-  function commit() {
-    try {
-      const date = new Date().toISOString(),
-        key = String(Date.parse(date));
+  async function commit(remove = false) {
+    return run(async () => {
+      const date = new Date().toISOString();
+      if (transferId && !previous) throw Error('Transfer no longer exists.');
+      if (remove === true && previous) {
+        await persist((d) => deleteTransfer(d, previous.id));
+        return;
+      }
+      if (mode !== 'edit' && current?.archived)
+        throw Error('Restore this account first.');
       if (
         !/^-?\d+(\.\d{1,2})?$/.test(amount || '0') ||
         !Number.isSafeInteger(Math.round(Number(amount) * 100))
@@ -160,18 +222,19 @@ function AccountPage({ data, mode, id }) {
         if (!/^\d+(\.\d{1,2})?$/.test(fee || '0'))
           throw Error('Check the fee.');
         const move = {
-          id: key,
-          from: id,
+          id: previous?.id || key,
+          from: source,
           to,
           amount: Number(amount),
           fee: Number(fee),
-          date,
+          date: previous?.date || date,
         };
-        transfer(data, move);
-        save((d) => transfer(d, move));
+        await persist((d) =>
+          previous ? correctTransfer(d, move) : transfer(d, move),
+        );
       } else if (mode === 'reconcile') {
         if (!amount) throw Error('Enter the recorded balance.');
-        save((d) => reconcile(d, id, Number(amount), key, date));
+        await persist((d) => reconcile(d, id, Number(amount), key, date));
       } else {
         if (!draft.name.trim()) throw Error('Enter an account name.');
         const opening =
@@ -190,17 +253,15 @@ function AccountPage({ data, mode, id }) {
           opening,
           openingOriginal: Number(amount),
         };
-        save({
+        await persist((d) => ({
+          ...d,
           accounts: current
-            ? accounts.map((a) => (a.id === id ? account : a))
-            : [...accounts, account],
-          defaultAccount: primary ? account.id : data.defaultAccount,
-        });
+            ? d.accounts.map((a) => (a.id === id ? account : a))
+            : [...d.accounts, account],
+          defaultAccount: primary ? account.id : d.defaultAccount,
+        }));
       }
-      router.back();
-    } catch (e) {
-      Alert.alert('Check details', e.message);
-    }
+    });
   }
   if (mode === 'edit')
     return page(
@@ -291,38 +352,49 @@ function AccountPage({ data, mode, id }) {
           {label(money(combined), 26)}
           {button('Add account', () => go('edit'), true)}
         </View>
-        {accounts.map((a) => {
-          const last = history(a.id)[0];
-          return (
-            <Tap
-              key={a.id}
-              style={{ ...card, paddingVertical: 14, gap: 6 }}
+        <Text style={{ color: c.muted }}>
+          Locally recorded balances · No bank connection
+        </Text>
+        {accounts.map((a) => (
+          <LedgerMotion key={a.id}>
+            <AccountCard
+              account={a}
+              c={c}
+              primary={a.id === data.defaultAccount}
+              balance={money(byId[a.id], a.currency)}
+              last={history(a.id)[0]}
               onPress={() => go('detail', a.id)}
-            >
-              <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-                <View style={{backgroundColor:a.color+'20',borderRadius:22,width:44,height:44,alignItems:'center',justifyContent:'center'}}>{label(a.icon,21)}</View>
-                <View style={{flex:1,gap:4}}>
-                  {label(a.name,17)}
-                  <Text style={{color:c.muted,fontSize:13}}>{a.type}{a.archived?' · Archived':a.id===data.defaultAccount?' · Default':''}</Text>
-                </View>
-                <Text style={{color:c.muted,fontSize:22}}>›</Text>
-              </View>
-              {label(money(byId[a.id], a.currency),20)}
-              {last&&<Text numberOfLines={1} style={{color:c.muted,fontSize:13}}>{last.category} · {money(last.amount)} · {new Date(last.date).toLocaleDateString()}</Text>}
-            </Tap>
-          );
-        })}
+            />
+          </LedgerMotion>
+        ))}
       </>,
     );
   if (mode === 'transfer' || mode === 'reconcile')
     return page(
-      mode === 'transfer' ? 'Transfer' : 'Reconcile',
+      mode === 'transfer'
+        ? previous
+          ? 'Correct transfer'
+          : 'Transfer'
+        : 'Reconcile',
       <View style={card}>
-        {label(current.name + ' · ' + money(byId[id]), 19)}
+        {mode === 'transfer' ? (
+          <AccountPicker
+            accounts={accounts}
+            value={source}
+            label="From"
+            onChange={(v) => {
+              setSource(v);
+              if (to === v) choose('');
+            }}
+            c={c}
+          />
+        ) : (
+          label(current.name + ' · ' + money(byId[id]), 19)
+        )}
         {mode === 'transfer' && (
           <AccountPicker
             label="Destination"
-            accounts={accounts.filter((a) => a.id !== id)}
+            accounts={accounts.filter((a) => a.id !== source)}
             value={to}
             onChange={choose}
             c={c}
@@ -336,10 +408,24 @@ function AccountPage({ data, mode, id }) {
         )}
         {mode === 'transfer' && field('Optional fee · LKR', fee, charge, true)}
         {button(
-          mode === 'transfer' ? 'Record transfer' : 'Record adjustment',
+          mode === 'transfer'
+            ? previous
+              ? 'Save correction'
+              : 'Record transfer'
+            : 'Record adjustment',
           commit,
           true,
         )}
+        {previous &&
+          (confirmRemove ? (
+            <View style={{ gap: 8 }}>
+              {label('Remove this transfer and its fee from both accounts?')}
+              {button('Confirm removal', () => commit(true))}
+              {button('Cancel', () => setConfirmRemove(false))}
+            </View>
+          ) : (
+            button('Remove transfer', () => setConfirmRemove(true))
+          ))}
       </View>,
     );
   function history(key) {
@@ -348,7 +434,11 @@ function AccountPage({ data, mode, id }) {
       ...data.items.filter((i) => i.accountId === key),
       ...data.adjustments
         .filter((i) => i.accountId === key)
-        .map((i) => ({ ...i, category: 'Adjustment' })),
+        .map((i) => {
+          const loan=i.loanId&&data.loans?.find(l=>l.id===i.loanId);
+          const category=loan?(i.loanPaymentId?'Repayment':loan.kind)+' · '+loan.name:'Adjustment';
+          return {...i,category};
+        }),
       ...data.transfers
         .filter((t) => [t.from, t.to].includes(key))
         .map((t) => ({
@@ -359,13 +449,14 @@ function AccountPage({ data, mode, id }) {
     ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   }
   function shift(delta) {
-    const next = [...accounts],
-      i = next.indexOf(current);
-    if (next[i + delta]) {
-      next.splice(i, 1);
-      next.splice(i + delta, 0, current);
-      save({ accounts: next });
-    }
+    save((d) => {
+      const next = [...d.accounts];
+      const i = next.findIndex((a) => a.id === id);
+      if (i < 0 || !next[i + delta]) return d;
+      next.splice(i + delta, 0, ...next.splice(i, 1));
+      return { ...d, accounts: next };
+    });
+    router.back();
   }
   const start = activity([], period)[0].date;
   const rows = history(id).filter((i) => all || new Date(i.date) >= start);
@@ -379,13 +470,31 @@ function AccountPage({ data, mode, id }) {
         <View style={wrap}>
           {!current.archived &&
             button('Transfer', () => go('transfer', id), true)}
-          {button('Edit', () => go('edit', id))}
-          {button('Reconcile', () => go('reconcile', id))}
+          {!current.archived && button('Reconcile', () => go('reconcile', id))}
+          {button('Manage', () => setManage(!manage), manage)}
         </View>
       </View>
+      {manage && (
+        <LedgerMotion style={wrap}>
+          {button('Edit account', () => go('edit', id))}
+          {accounts[0] !== current && button('Move up', () => shift(-1))}
+          {accounts.at(-1) !== current && button('Move down', () => shift(1))}
+          {button(current.archived ? 'Restore' : 'Archive', () => {
+            if (id === data.defaultAccount)
+              return Alert.alert('Choose another default account first');
+            save((d) => ({
+              ...d,
+              accounts: d.accounts.map((a) =>
+                a.id === id ? { ...a, archived: !a.archived } : a,
+              ),
+            }));
+            router.back();
+          })}
+        </LedgerMotion>
+      )}
       <View style={card}>
         <Activity
-          items={rows}
+          items={data.items.filter((i) => i.accountId === id)}
           c={c}
           money={money}
           hidden={hidden}
@@ -419,23 +528,26 @@ function AccountPage({ data, mode, id }) {
                 ' · ' +
                 money(i.type === 'expense' ? -i.amount : i.amount),
             )}
-            {label(new Date(i.date).toLocaleDateString())}
+            <View style={wrap}>
+              {label(formatColomboDate(i.date))}
+              {i.from &&
+                i.to &&
+                button('Review transfer', () =>
+                  router.push({
+                    pathname: '/accounts',
+                    params: { mode: 'transfer', id: i.from, transferId: i.id },
+                  }),
+                )}
+              {['expense', 'income'].includes(i.type) &&
+                button('Details', () =>
+                  router.push({
+                    pathname: '/history',
+                    params: { transactionId: i.id },
+                  }),
+                )}
+            </View>
           </View>
         ))}
-      </View>
-      <View style={wrap}>
-        {button('Move up', () => shift(-1))}
-        {button('Move down', () => shift(1))}
-        {button(current.archived ? 'Restore' : 'Archive', () => {
-          if (id === data.defaultAccount)
-            return Alert.alert('Choose another default account first');
-          save({
-            accounts: accounts.map((a) =>
-              a.id === id ? { ...a, archived: !a.archived } : a,
-            ),
-          });
-          router.back();
-        })}
       </View>
     </>,
   );
