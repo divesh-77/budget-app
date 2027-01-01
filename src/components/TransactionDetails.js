@@ -1,14 +1,14 @@
-import { Modal, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { MotionPressable, Slide } from './AnimatedUI';
+import { MotionModal as Modal, MotionPressable, Slide } from './AnimatedUI';
 
 export function TransactionDetails({ accountName,hidden,transaction, c, money, onClose, onEdit, onDuplicate, onDelete }) {
   if (!transaction) return null;
   const date = new Date(transaction.date);
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>

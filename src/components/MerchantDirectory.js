@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {  ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { getMerchantSpending, searchMerchants } from '../data/merchants';
-import { MotionPressable } from './AnimatedUI';
+import { PressButton as Pressable, MotionModal as Modal, MotionPressable } from './AnimatedUI';
 
 const FILTERS = ['All', 'Recent', 'Favorites', 'Top'];
 
@@ -97,7 +97,7 @@ export function MerchantDirectory({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={closeDirectory}>
+    <Modal visible={visible} presentationStyle="fullScreen" onRequestClose={closeDirectory}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={styles.header}>
@@ -163,7 +163,7 @@ export function MerchantDirectory({
                   <Text style={{ color: c.text, fontWeight: '600' }}>{item.category}</Text>
                   <Text style={{ color: c.text, opacity: 0.65 }}>{new Date(item.date).toLocaleDateString()}</Text>
                 </View>
-                <Text style={{                 color: item.type === 'income' ? c.positive : c.negative, fontWeight: '700' }}>
+                <Text style={{                color: item.type === 'income' ? c.positive : c.negative, fontWeight: '700' }}>
                   {item.type === 'income' ? '+' : '−'} {money(item.amount)}
                 </Text>
               </MotionPressable>

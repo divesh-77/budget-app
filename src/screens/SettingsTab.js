@@ -1,30 +1,20 @@
-import {Picker} from '../components/ColorPicker';
+import { PressButton as Pressable } from '../components/AnimatedUI';
+import { Appearance } from '../components/Appearance';
+import { getContrastingTextColor } from '../utils/theme';
 import {Profile} from '../components/Profile';
 import {RateSource} from '../components/RateSource';
 import {useBudgetData} from '../hooks/useBudgetData';
 import {stale} from '../utils/rates';
 import {initialAccounts} from "../utils/accounts";
 import { useState } from 'react';
-import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
-import { useRouter,useLocalSearchParams } from 'expo-router';
-import { CURRENCIES, ACCENT_COLORS, DEFAULT_PREFERENCES, LANDING_PAGES } from '../constants/preferences';
+import { Alert, Switch, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { CURRENCIES, DEFAULT_PREFERENCES, LANDING_PAGES } from '../constants/preferences';
 import { buildDefaultCategories } from '../storage/budgetStorage';
 import { cancelAllNotifications } from '../services/notifications';
 import { THEME_PRESETS } from '../theme/theme';
-import {
-  createCustomTheme,
-  getContrastingTextColor,
-  isHexColor,
-  normalizeCustomTheme,
-  validateCustomTheme,
-  validateThemePalette,
-} from '../utils/theme';
-
 const PAGES = {
-  themes: 'Themes',
-  customTheme: 'Custom theme',
   appearance: 'Appearance',
-  accent: 'Accent color',
   appIcon: 'App icon',
   landingPage: 'Default landing page',
   amounts: 'Amount visibility',
@@ -37,78 +27,24 @@ const PAGES = {
   rules: 'Category rules',
 };
 
-const THEME_COLOR_FIELDS = [
-  ['bg', 'Background'],
-  ['card', 'Card'],
-  ['text', 'Primary text'],
-  ['muted', 'Secondary text'],
-  ['soft', 'Soft surface'],
-  ['border', 'Border'],
-  ['accent', 'Accent'],
-  ['positive', 'Positive'],
-  ['negative', 'Negative'],
-];
-
 export function SettingsTab({ page, data: sourceData, c: theme, text, open, confirmDelete, save, accent }) {
+  if (['themes', 'accent', 'customTheme'].includes(page)) page = 'appearance';
   const router = useRouter();
   const data = { ...sourceData, ...theme, accent };
   const preferences = data.preferences || DEFAULT_PREFERENCES;
   const {refresh,rateStatus}=useBudgetData();
   const exchangeRates = preferences.exchangeRates || { LKR: 1 };
   const [rateDrafts, setRateDrafts] = useState({});
-  const {paletteId}=useLocalSearchParams();
-  const library=preferences.savedThemes||[];
-  const target=library.find(t=>t.id===paletteId);
-  const [name,rename]=useState(target?.name||'My theme');
-  const [advanced,toggle]=useState(false);
-  const [fieldKey,selectField]=useState('accent');
-  const [recent,remember]=useState(preferences.recentColors||[]);
-  const [themeDraft, setThemeDraft] = useState(
-    () => target?.palette || normalizeCustomTheme(preferences.customTheme) || createCustomTheme(preferences.themeId)
-  );
-  const [themeMode, setThemeMode] = useState(() => data.dark ? 'dark' : 'light');
-  const [themeError, setThemeError] = useState('');
   const updatePreferences = change =>
     save(d=>({...d,preferences:{...d.preferences,...change}}));
   const selectedPreset = THEME_PRESETS.find(item => item.id === preferences.themeId);
   const selectedThemeName = preferences.themeId === 'custom' ? 'Custom' : selectedPreset?.name || 'Ocean';
-  const selectedAccent = ACCENT_COLORS.find(color => color.value === preferences.accentColor)
-    || { name: preferences.accentColor == null ? 'Theme default' : 'Custom' };
   const openPage = name => router.push(`/settings/${name}`);
   const setOption = (key, value) => {
     updatePreferences({ [key]: value });
     router.back();
   };
   const currentCurrency = CURRENCIES.find(currency => currency.code === preferences.defaultCurrency) || CURRENCIES[0];
-
-  function selectTheme(themeId) {
-    const preset = THEME_PRESETS.find(item => item.id === themeId);
-    if (preset) updatePreferences({ themeId, accentColor: null });
-  }
-
-  function saveCustomTheme() {
-    const validation = validateCustomTheme(themeDraft);
-    if (!validation.valid) {
-      setThemeError(validation.errors.join(' '));
-      return;
-    }
-    const customTheme = normalizeCustomTheme(themeDraft);
-    if (!customTheme) {
-      setThemeError('Check the theme colors and try again.');
-      return;
-    }
-    if(!name.trim())return setThemeError('Enter a name.');
-    const id=target?.id||new Date().toISOString();
-    const record={id,name:name.trim(),palette:customTheme};
-    updatePreferences({
-      savedThemes:[record,...library.filter(t=>t.id!==id)],activeId:id,
-      recentColors:[...new Set([customTheme[themeMode][fieldKey],...recent])].slice(0,10),
-      themeId: 'custom',
-      customTheme,
-      accentColor: null,
-    });
-    router.back();
-  }
 
   if (page) {
     return (
@@ -121,165 +57,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
           <Text style={[text, { color: accent, fontSize: 17 }]}>‹  Settings</Text>
         </Pressable>
         <Text style={[text, styles.title]}>{PAGES[page]}</Text>
-        {page === 'themes' && (
-          <>
-            <Text style={[text, styles.secondary, styles.pageDescription]}>
-              Choose a palette that adapts to your System, Light, or Dark appearance.
-            </Text>
-            <Text style={[styles.groupTitle, { color: data.muted }]}>BUILT-IN THEMES</Text>
-            <View style={styles.themeGrid}>
-              {THEME_PRESETS.map(themeOption => (
-                <ThemeChoice
-                  key={themeOption.id}
-                  theme={themeOption}
-                  palette={themeOption[data.dark ? 'dark' : 'light']}
-                  selected={preferences.themeId === themeOption.id}
-                  onPress={() => selectTheme(themeOption.id)}
-                  c={data}
-                />
-              ))}
-            </View>
-            {library.map(t=><View key={t.id} style={{backgroundColor:data.card,padding:16,borderRadius:18,gap:14}}>
-              <Pressable onPress={()=>updatePreferences({themeId:'custom',customTheme:t.palette,activeId:t.id,accentColor:null})}>
-                <Text style={[text,{fontWeight:'700'}]}>{preferences.themeId==='custom'&&preferences.activeId===t.id?'✓ ':''}{t.name}</Text>
-                <ThemePreview palette={t.palette[data.dark?'dark':'light']} fallback={data}/>
-              </Pressable>
-              <View style={{flexDirection:'row',gap:14,flexWrap:'wrap'}}>
-                <Pressable onPress={()=>router.push({pathname:'/settings/customTheme',params:{paletteId:t.id}})}><Text style={{color:accent}}>Edit / rename</Text></Pressable>
-                <Pressable onPress={()=>updatePreferences({savedThemes:[...library,{...t,id:new Date().toISOString(),name:t.name+' copy'}]})}><Text style={{color:accent}}>Duplicate</Text></Pressable>
-                <Pressable onPress={()=>confirmDelete(()=>updatePreferences({savedThemes:library.filter(x=>x.id!==t.id),...(preferences.activeId===t.id&&{activeId:null,customTheme:null,themeId:preferences.themeId==='custom'?'ocean':preferences.themeId})}))}><Text style={{color:data.negative}}>Delete</Text></Pressable>
-              </View>
-            </View>)}
-            <SettingsGroup title="CUSTOM" c={data}>
-              <SettingRow
-                title="Create your own theme"
-                detail="Edit colors for both light and dark appearance"
-                value={preferences.themeId === 'custom' ? 'Selected' : 'Edit'}
-                onPress={() => openPage('customTheme')}
-                c={data}
-                last
-              />
-            </SettingsGroup>
-          </>
-        )}
-        {page === 'customTheme' && (
-          <>
-            <Text style={[text, styles.secondary, styles.pageDescription]}>
-              Keep text readable in both appearances. Changes apply after you save.
-            </Text>
-            <View style={styles.modePicker}>
-              {['light', 'dark'].map(mode => (
-                <Pressable
-                  key={mode}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: themeMode === mode }}
-                  onPress={() => setThemeMode(mode)}
-                  style={[
-                    styles.modeOption,
-                    { backgroundColor: themeMode === mode ? accent : data.card },
-                  ]}>
-                  <Text style={{
-                    color: themeMode === mode ? data.accentText : data.text,
-                    fontWeight: '600',
-                    textTransform: 'capitalize',
-                  }}>
-                    {mode}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextInput accessibilityLabel="Theme name" value={name} onChangeText={rename} style={{color:data.text,backgroundColor:data.card,padding:14,borderRadius:14}}/>
-            <View style={{flexDirection:'row',justifyContent:'space-between'}}>
-              {['Basic','Advanced'].map((v,i)=><Pressable key={v} onPress={()=>{toggle(!!i);selectField('accent')}}><Text style={{fontWeight:'700',color:advanced===!!i?accent:data.muted}}>{v}</Text></Pressable>)}
-              <Pressable onPress={()=>{setThemeDraft(createCustomTheme());setThemeError('')}}><Text style={{color:accent}}>Reset colors</Text></Pressable>
-            </View>
-            <ThemePreview palette={themeDraft[themeMode]} fallback={data} />
-            <Picker key={themeMode+fieldKey} field={fieldKey} c={data} recent={recent} value={themeDraft[themeMode][fieldKey]}
-              change={v=>{setThemeDraft({...themeDraft,[themeMode]:{...themeDraft[themeMode],[fieldKey]:v}});setThemeError('')}}
-              remember={v=>remember(old=>[v,...old.filter(x=>x!==v)].slice(0,10))}/>
-            <SettingsGroup title={`${themeMode.toUpperCase()} COLORS`} c={data}>
-              {THEME_COLOR_FIELDS.filter(([k])=>advanced||k==="accent").map(([field, label], index) => {
-                const value = themeDraft[themeMode][field] || '';
-                return (
-                  <View
-                    key={field}
-                    style={[
-                      styles.colorInputRow,
-                      index < THEME_COLOR_FIELDS.length - 1 && { borderBottomWidth: 1, borderBottomColor: data.border },
-                    ]}>
-                    <Pressable accessibilityLabel={"Pick "+label} onPress={()=>selectField(field)} style={[
-                      styles.colorSwatch,
-                      { backgroundColor: isHexColor(value) ? value : data.soft },
-                    ]} />
-                    <Text style={[styles.rowTitle, { color: data.text }]}>{label}</Text>
-                    <TextInput
-                      accessibilityLabel={`${themeMode} ${label} hex color`}
-                      onFocus={()=>selectField(field)}
-                      onEndEditing={()=>{if(isHexColor(value))remember(value)}}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      maxLength={7}
-                      onChangeText={nextValue => {
-                        setThemeDraft(current => ({
-                          ...current,
-                          [themeMode]: { ...current[themeMode], [field]: nextValue },
-                        }));
-                        setThemeError('');
-                      }}
-                      placeholder="#112233"
-                      placeholderTextColor={data.muted}
-                      style={[styles.colorInput, { backgroundColor: data.soft, color: data.text }]}
-                      value={value}
-                    />
-                  </View>
-                );
-              })}
-            </SettingsGroup>
-            {!validateThemePalette(themeDraft[themeMode]).valid && (
-              <Text style={[styles.validationText, { color: data.negative }]}>
-                {validateThemePalette(themeDraft[themeMode]).errors[0]}
-              </Text>
-            )}
-            {!!themeError && <Text style={[styles.validationText, { color: data.negative }]}>{themeError}</Text>}
-            <Pressable
-              accessibilityRole="button"
-              onPress={saveCustomTheme}
-              style={[styles.action, { backgroundColor: accent }]}>
-              <Text style={[styles.actionText, { color: data.accentText }]}>Save custom theme</Text>
-            </Pressable>
-          </>
-        )}
-        {page === 'appearance' && (
-          <SettingsGroup title="APPEARANCE" c={data}>
-            <ChoiceRow label="System" detail="Match your device" selected={preferences.appearance === 'system'} onPress={() => setOption('appearance', 'system')} c={data} accent={accent} />
-            <ChoiceRow label="Light" selected={preferences.appearance === 'light'} onPress={() => setOption('appearance', 'light')} c={data} accent={accent} />
-            <ChoiceRow label="Dark" selected={preferences.appearance === 'dark'} onPress={() => setOption('appearance', 'dark')} c={data} accent={accent} last />
-          </SettingsGroup>
-        )}
-        {page === 'accent' && (
-          <SettingsGroup title="ACCENT COLOR" c={data}>
-            <ChoiceRow
-              label="Theme default"
-              detail="Follow the selected palette"
-              selected={preferences.accentColor == null}
-              onPress={() => setOption('accentColor', null)}
-              c={data}
-              accent={accent}
-            />
-            {ACCENT_COLORS.map((color, index) => (
-              <ChoiceRow
-                key={color.value}
-                label={color.name}
-                selected={preferences.accentColor === color.value}
-                onPress={() => setOption('accentColor', color.value)}
-                c={data}
-                accent={color.value}
-                swatch={color.value}
-                last={index === ACCENT_COLORS.length - 1}
-              />
-            ))}
-          </SettingsGroup>
-        )}
+        {page === 'appearance' && <Appearance c={data} preferences={preferences} update={updatePreferences} confirmDelete={confirmDelete} />}
         {page === 'appIcon' && (
           <SettingsGroup title="APP ICON" c={data}>
             <View style={styles.info}>
@@ -502,9 +280,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
       <Text style={[text, styles.intro]}>A little more control, without the clutter.</Text>
       <SettingsGroup title="PERSONALIZATION" c={data}>
         <SettingRow icon="⌂" title="Customize Home Screen" detail="Choose and arrange sections" onPress={()=>openPage("customize-home")} c={data}/>
-        <SettingRow icon="◒" title="Theme" detail="Choose a built-in or custom palette" value={selectedThemeName} onPress={() => openPage('themes')} c={data} />
-        <SettingRow icon="◐" title="Appearance" detail="System, light or dark" value={labelFor(preferences.appearance)} onPress={() => openPage('appearance')} c={data} />
-        <SettingRow icon="●" title="Accent color" detail="Make the app feel like yours" value={selectedAccent?.name || 'Ocean'} onPress={() => openPage('accent')} c={data} />
+        <SettingRow icon="◐" title="Appearance" detail={selectedThemeName + ' · Theme and accent'} value={labelFor(preferences.appearance)} onPress={() => openPage('appearance')} c={data} />
         <SettingRow icon="▣" title="App icon" detail="Choose a home screen icon" value="Default" onPress={() => openPage('appIcon')} c={data} />
         <SettingRow icon="⌂" title="Default landing page" detail="Where you start each time" value={preferences.landingPage} onPress={() => openPage('landingPage')} c={data} />
         <SettingRow icon="◉" title="Amount visibility" detail="Keep balances private" value={preferences.amountsVisible === false ? 'Hidden' : 'Visible'} onPress={() => openPage('amounts')} c={data} />
@@ -584,57 +360,6 @@ function SettingRow({ icon, title, detail, value, onPress, onLongPress, c, destr
   );
 }
 
-function ThemeChoice({ theme, palette, selected, onPress, c }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${theme.name} theme`}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[
-        styles.themeChoice,
-        { backgroundColor: c.card, borderColor: selected ? c.accent : c.border },
-      ]}>
-      <View style={[styles.themePreview, { backgroundColor: palette.bg, borderColor: palette.border }]}>
-        <View style={[styles.previewPanel, { backgroundColor: palette.card }]}>
-          <View style={[styles.previewMark, { backgroundColor: palette.accent }]} />
-          <View style={[styles.previewLine, { backgroundColor: palette.soft }]} />
-          <View style={[styles.previewLineShort, { backgroundColor: palette.border }]} />
-        </View>
-      </View>
-      <View style={styles.themeChoiceLabel}>
-        <Text style={[styles.rowTitle, { color: c.text }]}>{theme.name}</Text>
-        {selected && <Text style={[styles.rowDetail, { color: c.accent }]}>Selected</Text>}
-      </View>
-    </Pressable>
-  );
-}
-
-function ThemePreview({ palette, fallback }) {
-  const colors = Object.fromEntries(
-    ['bg', 'card', 'text', 'muted', 'soft', 'border', 'accent'].map(field => [
-      field,
-      isHexColor(palette?.[field]) ? palette[field] : fallback[field],
-    ])
-  );
-  return (
-    <View style={[styles.customPreview, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-      <View style={[styles.customPreviewCard, { backgroundColor: colors.card }]}>
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>Your preview</Text>
-        <Text style={{ color: colors.muted, fontSize: 13, marginTop: 4 }}>Everyday spending</Text>
-        <View style={[styles.customPreviewAction, { backgroundColor: colors.accent }]}>
-          <Text style={{
-            color: getContrastingTextColor(colors.accent),
-            fontWeight: '700',
-          }}>
-            Save
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function ChoiceRow({ label, detail, selected, onPress, c, accent, swatch, disabled, last }) {
   return (
     <Pressable
@@ -680,23 +405,6 @@ const styles = {
   group: { gap: 7 },
   groupTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, paddingHorizontal: 8 },
   groupContent: { borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14 },
-  themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  themeChoice: { width: '48%', minHeight: 150, borderRadius: 16, borderWidth: 1.5, padding: 9, gap: 8 },
-  themePreview: { height: 88, borderRadius: 11, borderWidth: 1, padding: 9, justifyContent: 'center' },
-  previewPanel: { height: 56, borderRadius: 8, padding: 8, justifyContent: 'center', gap: 5 },
-  previewMark: { width: 19, height: 6, borderRadius: 4 },
-  previewLine: { width: '78%', height: 5, borderRadius: 4 },
-  previewLineShort: { width: '48%', height: 4, borderRadius: 4 },
-  themeChoiceLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  modePicker: { flexDirection: 'row', gap: 8, padding: 5, borderRadius: 14, backgroundColor: 'rgba(0, 0, 0, 0.04)' },
-  modeOption: { flex: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  customPreview: { borderRadius: 16, borderWidth: 1, padding: 12 },
-  customPreviewCard: { borderRadius: 12, padding: 14, minHeight: 108 },
-  customPreviewAction: { alignSelf: 'flex-start', borderRadius: 9, paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 },
-  colorInputRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  colorSwatch: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(0, 0, 0, 0.14)' },
-  colorInput: { width: 92, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 8, textAlign: 'center', fontSize: 13 },
-  validationText: { fontSize: 13, lineHeight: 19 },
   row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
   rowCopy: { flex: 1, gap: 3 },
   rowTitle: { fontSize: 15, fontWeight: '600' },

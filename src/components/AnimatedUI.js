@@ -1,6 +1,14 @@
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { Modal, Pressable, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
 
@@ -8,41 +16,74 @@ function useFeedback() {
   const hapticsEnabled = useHapticsEnabled();
   return () => {
     if (hapticsEnabled) {
-      Haptics.selectionAsync().catch(error => {
+      Haptics.selectionAsync().catch((error) => {
         console.warn('Haptic feedback is unavailable', error);
       });
     }
   };
 }
 
-export function Tap({ onPress, onLongPress, style, children }) {
-  const scale = useSharedValue(1);
-  const reduceMotion = useReduceMotion();
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const colors = {
+  transitionProperty: ['backgroundColor', 'borderColor'],
+  transitionDuration: 170,
+};
+
+export function useColorTransition() {
+  return useReduceMotion() ? undefined : colors;
+}
+
+export function MotionModal(props) {
+  const reduced = useReduceMotion();
+  return <Modal {...props} animationType={reduced ? 'none' : 'slide'} />;
+}
+
+export function PressButton({ style, disabled, onPress, ...props }) {
+  const reduced = useReduceMotion();
   const feedback = useFeedback();
-  const animatedStyle = useAnimatedStyle(() => ({
+  const scale = useSharedValue(1);
+  const press = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
   }));
-  const animate = value => {
-    if (!reduceMotion) scale.set(withSpring(value, { damping: 20, stiffness: 300 }));
-  };
-
   useEffect(() => {
-    if (reduceMotion) scale.set(1);
-  }, [reduceMotion, scale]);
-
+    if (reduced || disabled) scale.set(1);
+  }, [reduced, disabled, scale]);
   return (
-    <Pressable
-      onPress={event => {
-        feedback();
-        onPress?.(event);
+    <AnimatedPressable
+      {...props}
+      disabled={disabled}
+      style={[style, !reduced && colors, press]}
+      onPressIn={() => {
+        if (!reduced) scale.set(withTiming(0.975, { duration: 75 }));
       }}
-      onLongPress={onLongPress}
-      onPressIn={() => animate(0.95)}
-      onPressOut={() => animate(1)}>
-      <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
-    </Pressable>
+      onPressOut={() => {
+        if (!reduced)
+          scale.set(
+            withSpring(1, {
+              damping: 24,
+              stiffness: 380,
+              overshootClamping: true,
+            }),
+          );
+      }}
+      onPress={(e) => {
+        feedback();
+        onPress?.(e);
+      }}
+    />
   );
 }
+
+// Keep the existing outer layout and hit area for cards and chips.
+export function MotionPressable({ outerStyle, style, children, ...props }) {
+  const transition = useColorTransition();
+  return (
+    <PressButton {...props} style={outerStyle}>
+      <Animated.View style={[style, transition]}>{children}</Animated.View>
+    </PressButton>
+  );
+}
+export const Tap = MotionPressable;
 
 export function Grow({ to, side, style }) {
   const value = useSharedValue(0);
@@ -53,7 +94,7 @@ export function Grow({ to, side, style }) {
   }));
 
   useEffect(() => {
-    value.set(reduceMotion ? target : withTiming(target, { duration: 500 }));
+    value.set(reduceMotion ? target : withTiming(target, { duration: 320 }));
   }, [target, value, reduceMotion]);
 
   if (reduceMotion) {
@@ -64,69 +105,39 @@ export function Grow({ to, side, style }) {
   return <Animated.View style={[style, animatedStyle]} />;
 }
 
-export function Slide({ children }) {
-  const value = useSharedValue(0);
-  const reduceMotion = useReduceMotion();
-  const animatedStyle = useAnimatedStyle(() => {
-    const progress = value.get();
-    return {
-      opacity: progress,
-      transform: [{ translateX: (1 - progress) * 40 }],
-    };
-  });
+const enter = FadeIn.duration(155);
+const exit = FadeOut.duration(105);
+const layout = LinearTransition.duration(185);
 
-  useEffect(() => {
-    value.set(reduceMotion ? 1 : withTiming(1, { duration: 250 }));
-  }, [value, reduceMotion]);
-
-  if (reduceMotion) return <View style={{ gap: 12 }}>{children}</View>;
-
+export function LedgerMotion({ children, style, ...props }) {
+  const reduced = useReduceMotion();
   return (
-    <Animated.View style={[{ gap: 12 }, animatedStyle]}>
+    <Animated.View
+      {...props}
+      style={style}
+      entering={reduced ? undefined : enter}
+      exiting={reduced ? undefined : exit}
+      layout={reduced ? undefined : layout}
+    >
       {children}
     </Animated.View>
   );
 }
 
-export function MotionPressable({ children, outerStyle, style, onPress, onLongPress, disabled, ...props }) {
-  const scale = useSharedValue(1);
-  const reduceMotion = useReduceMotion();
-  const feedback = useFeedback();
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-  }));
-
-  const animate = value => {
-    if (!reduceMotion && !disabled) {
-      scale.set(withSpring(value, { damping: 20, stiffness: 300 }));
-    }
-  };
-
-  useEffect(() => {
-    if (reduceMotion || disabled) scale.set(1);
-  }, [reduceMotion, disabled, scale]);
-
-  return (
-    <Pressable
-      {...props}
-      style={outerStyle}
-      disabled={disabled}
-      onPress={event => {
-        feedback();
-        onPress?.(event);
-      }}
-      onLongPress={onLongPress}
-      onPressIn={() => animate(0.97)}
-      onPressOut={() => animate(1)}>
-      <Animated.View style={[style, animatedStyle]}>
-        {children}
-      </Animated.View>
-    </Pressable>
-  );
+export function Slide({ children }) {
+  return <LedgerMotion style={{ gap: 12 }}>{children}</LedgerMotion>;
 }
 
-export function LedgerMotion({children}){
- const reduced=useReduceMotion();
- if(reduced)return <View>{children}</View>;
- return <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} layout={LinearTransition.duration(200)}>{children}</Animated.View>
+// Replace immediately, including when balances are hidden. Never animate old amounts out.
+export function ValueText({ children, ...props }) {
+  const reduced = useReduceMotion();
+  return (
+    <Animated.Text
+      key={String(children)}
+      {...props}
+      entering={reduced ? undefined : enter}
+    >
+      {children}
+    </Animated.Text>
+  );
 }

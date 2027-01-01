@@ -1,7 +1,7 @@
 import {groups,homeLayout,moveModule,toggleModule,upcoming} from '../src/utils/home.js';
 import {migrateBudgetData} from '../src/utils/budgetData.js';
 import {accountOptions,initialAccounts} from '../src/utils/accounts.js';
-import {pointIndex,linePath} from '../src/utils/activity.js';
+import {pointIndex,linePath,resizeActivityFrame} from '../src/utils/activity.js';
 import {floatingBottom} from '../src/utils/feedback.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,4 +54,11 @@ test('only upcoming bills are shown, with recurring dates rolled forward',()=>{
  const items=upcoming([{repeat:'once',date:'2020-01-01'},{day:2,repeat:'monthly',date:'2020-01-02'}],new Date(2026,11,25));
  assert.equal(items.length,1);
  assert.equal(items[0].due.getFullYear(),2027);
+});
+
+test('chart period transitions keep totals separate from normalized heights', () => {
+  const frame = resizeActivityFrame([0, 1, 85000], 5);
+  assert.deepEqual(frame, [0, 0.25, 0.5, 0.75, 1, 85000]);
+  assert.deepEqual(resizeActivityFrame(frame, 1), [0, 85000]);
+  assert.deepEqual(resizeActivityFrame([1, 500], 3), [1, 1, 1, 500]);
 });

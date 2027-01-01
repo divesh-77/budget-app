@@ -1,5 +1,6 @@
+import { PressButton as Pressable, LedgerMotion } from './AnimatedUI';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { PAYMENT_METHODS } from '../constants/budget';
 
 export function PaymentMethodPicker({ value, onChange, c }) {
@@ -29,7 +30,7 @@ export function PaymentMethodPicker({ value, onChange, c }) {
           <Text style={{ color: c.muted, fontSize: 20 }}>{visible ? '⌃' : '›'}</Text>
         </Pressable>
         {visible && (
-          <View style={{ backgroundColor: c.card, borderRadius: 14, marginTop: 8, overflow: 'hidden' }}>
+          <LedgerMotion style={{ backgroundColor: c.card, borderRadius: 14, marginTop: 8, overflow: 'hidden' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10 }}>
               <TextInput
                 accessibilityLabel="Search payment methods"
@@ -69,7 +70,7 @@ export function PaymentMethodPicker({ value, onChange, c }) {
                 </View>
               )}
             </ScrollView>
-          </View>
+          </LedgerMotion>
         )}
       </View>
     </View>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { Tap } from '../components/AnimatedUI';
+import { Text, TextInput, View } from 'react-native';
+import { PressButton as Pressable, Tap } from '../components/AnimatedUI';
 import { sumAmounts as sum } from '../utils/financial';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getMerchantSpending } from '../data/merchants';

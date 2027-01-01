@@ -1,3 +1,4 @@
+import Animated from 'react-native-reanimated';
 import {useColomboClock} from './hooks/useColomboClock';
 import {original} from './utils/rates';
 import {RateSource} from './components/RateSource';
@@ -13,7 +14,7 @@ import { getDuplicateTransactions, getMonthSummary } from './utils/calculations'
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
 import {postPayment} from './utils/payments';
 import { useBudgetData } from './hooks/useBudgetData';
-import { LedgerMotion, Slide, Tap } from './components/AnimatedUI';
+import { LedgerMotion, useColorTransition, Tap } from './components/AnimatedUI';
 import { Profile } from './components/Profile';
 import { MerchantDirectory } from './components/MerchantDirectory';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
@@ -30,7 +31,10 @@ import { BudgetsTab } from './screens/BudgetsTab';
 import { GoalsTab } from './screens/GoalsTab';
 import { SettingsTab } from './screens/SettingsTab';
 
+const Screen = Animated.createAnimatedComponent(SafeAreaView);
+
 export default function Budget({ preview, tab, page: routePage, view: routeView }) {
+  const transition = useColorTransition();
   const { data, save, persist, setTheme } = useBudgetData();
   const systemColorScheme = useColorScheme();
   const landingPageApplied = useRef(false);
@@ -447,7 +451,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
   ];
 
   return (
-    <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
+    <Screen edges={['top']} style={[s.screen, transition, { backgroundColor: c.bg }]}>
         <View style={[s.between, s.pad]}>
           <Text style={[s.title, { color: c.text }]}>{preview?'Preview':tab}</Text>
           {preview?<Tap onPress={()=>router.back()}><Text style={{color:c.accent,padding:10}}>Done</Text></Tap>:tab==='Home'&&<Profile data={data} c={c} home/>}
@@ -456,13 +460,13 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         {tab === 'History' ? (
           <TransactionsTab deleteTransaction={deleteTransaction} data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
         ) : (
-          <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
-            <View pointerEvents={preview?"none":"auto"} accessibilityElementsHidden={!!preview}><Slide key={tab}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
+            <View pointerEvents={preview?"none":"auto"} accessibilityElementsHidden={!!preview}><View style={{ gap: 12 }}>
               {tab === 'Home' && <DashboardTab layout={preview||preferences.homeLayout} data={data} c={c} text={text} card={card} greeting={greeting} quote={quote} spent={spent} income={income} wait={wait} remaining={remaining} icons={ICONS} money={money} green={GREEN} red={RED} open={open} row={row} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
               {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} today={today} money={money} green={GREEN} red={RED} chip={chip} row={row} bar={bar} open={open} />}
               {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
               {tab === 'Settings' && <SettingsTab key={routePage || 'settings'} page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
-            </Slide></View>
+            </View></View>
             {preferences.automatic && <RateSource c={c}/>}
           </ScrollView>
         )}
@@ -483,6 +487,6 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
           <FloatingActionMenu c={c} feedback={feedback} undo={undoDelete} onAction={kind => open(kind)} />
         )}
         <EntryModal accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
-      </SafeAreaView>
+      </Screen>
   );
 }

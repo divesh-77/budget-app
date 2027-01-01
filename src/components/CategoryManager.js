@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { CURRENCY } from '../constants/budget';
 import { categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
 import { fromBaseCurrency, toBaseCurrency } from '../utils/financial';
-import { MotionPressable, Slide } from './AnimatedUI';
+import { MotionModal as Modal, LedgerMotion, MotionPressable, Slide } from './AnimatedUI';
 
 const ICONS = ['🍲', '🛺', '🧾', '🛒', '🎲', '🗂️', '🏷️', '☕', '🏠', '✈️', '❤️', '🎓'];
 const COLORS = ['#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6', '#94A3B8', '#EF4444', '#22C55E'];
@@ -120,7 +120,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+    <Modal visible={visible} presentationStyle="fullScreen" onRequestClose={close}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style={c.dark ? 'light' : 'dark'} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
@@ -143,7 +143,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
               {expandedGroup === group.title && group.categories.map(([key, value]) => {
                 const spending = categorySpending(data.items || [], key);
                 return (
-                  <MotionPressable key={key} onPress={() => openEdit(key, value)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
+                  <LedgerMotion key={key}><MotionPressable onPress={() => openEdit(key, value)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{value.icon || '🏷️'}  {key}</Text>
                       <Text style={{ color: c.text, fontWeight: '700' }}>{money(spending)}</Text>
@@ -154,7 +154,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
                     {(value.subcategories || []).length > 0 && (
                       <Text style={{ color: c.text, opacity: 0.65 }}>{value.subcategories.join(' · ')}</Text>
                     )}
-                  </MotionPressable>
+                  </MotionPressable></LedgerMotion>
                 );
               })}
             </View>

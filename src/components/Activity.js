@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, {
   Circle,
@@ -9,7 +9,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import { activity, periods, pointIndex, linePath } from '../utils/activity';
+import { activity, periods, pointIndex, linePath, resizeActivityFrame } from '../utils/activity';
 import { MotionPressable } from './AnimatedUI';
 import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
 
@@ -22,15 +22,16 @@ function useCurve(values, reduced) {
   useEffect(() => {
     const target = key.split(',').map(Number);
     const source = previous.current;
-    const start = target.map((_, i) => {
-      const j = (i * (source.length - 1)) / Math.max(1, target.length - 1);
-      const a = Math.floor(j);
-      return source[a] + (source[Math.ceil(j)] - source[a]) * (j - a);
-    });
+    if (reduced || source.join(',') === key) {
+      previous.current = target;
+      draw(target);
+      return;
+    }
+    const start = resizeActivityFrame(source, target.length - 1);
     let id, origin;
     const tick = (time) => {
       origin ??= time;
-      const t = reduced ? 1 : Math.min(1, (time - origin) / 240);
+      const t = Math.min(1, (time - origin) / 240);
       previous.current = target.map(
         (v, i) => v + (start[i] - v) * (1 - t) ** 3,
       );
@@ -40,7 +41,8 @@ function useCurve(values, reduced) {
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [key, reduced]);
-  return reduced || frame.length !== values.length ? values : frame;
+  if (reduced) return values;
+  return frame.length === values.length ? frame : resizeActivityFrame(frame, values.length - 1);
 }
 
 export function Activity({
@@ -58,7 +60,7 @@ export function Activity({
   const gradient = 'fill' + useId().replace(/[^a-z0-9]/gi, '');
   const haptics = useHapticsEnabled();
   const reduced = useReduceMotion();
-  const points = activity(items, period);
+  const points = useMemo(() => activity(items, period), [items, period]);
   const amounts = points.map((p) => (hidden ? 0 : p[series]));
   const peak = Math.max(0.01, ...amounts);
   const total = amounts.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;

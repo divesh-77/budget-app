@@ -1,6 +1,7 @@
+import { PressButton as Pressable } from './AnimatedUI';
 import { AccountPicker } from './AccountPicker';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';

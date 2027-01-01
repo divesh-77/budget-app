@@ -1,6 +1,6 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Tap } from '../components/AnimatedUI';
+import { PressButton as Pressable, Tap } from '../components/AnimatedUI';
 import { CommitmentManager } from '../components/CommitmentManager';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';

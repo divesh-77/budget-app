@@ -1,6 +1,7 @@
+import { PressButton as Pressable, MotionModal as Modal } from '../components/AnimatedUI';
 import {RateSource} from '../components/RateSource';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { budgetStyles as s } from '../styles/budgetStyles';
@@ -192,7 +193,7 @@ export function TransactionsTab({deleteTransaction,
           </View>
         )}
       />
-      <Modal visible={filtersVisible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFiltersVisible(false)}>
+      <Modal visible={filtersVisible} presentationStyle="fullScreen" onRequestClose={() => setFiltersVisible(false)}>
         <SafeAreaView style={[styles.filterScreen, { backgroundColor: c.bg }]}>
           <StatusBar style={c.dark ? 'light' : 'dark'} />
           <View style={styles.filterHeader}>

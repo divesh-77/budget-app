@@ -15,15 +15,18 @@ export function FloatingActionMenu({ c, feedback, undo, onAction }) {
   const [expanded, setExpanded] = useState(false);
   if (feedback && feedback !== last) { setExpanded(false); setLast(feedback); }
   useEffect(() => {
-    progress.value = withTiming(feedback ? 1 : 0, { duration: reduced ? 0 : 320 });
+    progress.value = withTiming(feedback ? 1 : 0, { duration: reduced ? 0 : 220 });
   }, [feedback, progress, reduced]);
   const button = useAnimatedStyle(() => ({
     opacity: Math.max(0, 1 - progress.value * 2),
-    transform: [{ scale: Math.max(0, 1 - progress.value * 2) }],
+    transform: [{ scale: 1 - progress.value * 0.12 }],
   }));
   const snack = useAnimatedStyle(() => ({
     opacity: Math.max(0, progress.value * 2 - 1),
-    transform: [{ translateY: (1 - progress.value) * 180 }],
+    transform: [{ translateY: (1 - progress.value) * 28 }],
+  }));
+  const symbol = useAnimatedStyle(() => ({
+    transform: [{ rotate: withTiming(expanded ? '45deg' : '0deg', { duration: reduced ? 0 : 160 }) }],
   }));
   const active = feedback || last;
 
@@ -75,7 +78,7 @@ export function FloatingActionMenu({ c, feedback, undo, onAction }) {
           hitSlop={8}
           onPress={() => setExpanded(current => !current)}
           style={[styles.button, { backgroundColor: c.accent }]}>
-          <Text style={[styles.buttonSymbol, { color: c.accentText }]}>{expanded ? '×' : '+'}</Text>
+          <Animated.Text style={[styles.buttonSymbol, { color: c.accentText }, symbol]}>+</Animated.Text>
         </MotionPressable>
       </Animated.View>
     </>

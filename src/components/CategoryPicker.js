@@ -1,5 +1,6 @@
+import { PressButton as Pressable, LedgerMotion } from './AnimatedUI';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { groupCategories } from '../utils/categories';
 
 export function CategoryPicker({ visible, categories, selected, c, accent, title, onSelect, onClose }) {
@@ -24,7 +25,7 @@ export function CategoryPicker({ visible, categories, selected, c, accent, title
   if (!visible) return null;
 
   return (
-    <View style={styles.overlay} pointerEvents="box-none">
+    <LedgerMotion style={styles.overlay} pointerEvents="box-none">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close category picker"
@@ -82,7 +83,7 @@ export function CategoryPicker({ visible, categories, selected, c, accent, title
           ))}
         </ScrollView>
       </View>
-    </View>
+    </LedgerMotion>
   );
 }
 

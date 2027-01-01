@@ -85,3 +85,19 @@ test('Classic starts new profiles with the original surfaces and respects saved 
  assert.equal(resolveTheme(p,'dark').card,'#1B1E2B');
  assert.equal(migratePreferences({themeId:'ocean'}).themeId,'ocean');
 });
+
+test('an accent override survives reload without modifying either saved palette', () => {
+  const palette = createCustomTheme('forest');
+  const settings = {
+    themeId: 'custom', activeId: 'saved', customTheme: palette,
+    savedThemes: [{ id: 'saved', name: 'Forest copy', palette }],
+    appearance: 'system', accentColor: '#a12453',
+  };
+  const restored = migratePreferences(JSON.parse(JSON.stringify(settings)), false, true);
+  for (const mode of ['light', 'dark']) {
+    assert.equal(resolveTheme(restored, mode).accent, '#A12453');
+    assert.equal(resolveTheme({ ...restored, accentColor: null }, mode).accent, palette[mode].accent);
+  }
+  assert.deepEqual(restored.savedThemes, settings.savedThemes);
+  assert.equal(restored.activeId, 'saved');
+});

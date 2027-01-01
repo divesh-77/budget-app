@@ -1,10 +1,12 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 const MotionContext = createContext({ reduceMotion: false, hapticsEnabled: false });
 
 export function MotionProvider({ children, animationsEnabled = true, hapticsEnabled = false }) {
-  const [systemReduceMotion, setSystemReduceMotion] = useState(false);
+  const initial = useReducedMotion();
+  const [systemReduceMotion, setSystemReduceMotion] = useState(initial);
 
   useEffect(() => {
     let active = true;

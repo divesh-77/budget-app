@@ -5,8 +5,8 @@ import { Activity } from '../components/Activity';
 import { AccountPicker } from '../components/AccountPicker';
 import { router } from 'expo-router';
 import { balances } from '../utils/accounts';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { LedgerMotion, Tap } from '../components/AnimatedUI';
+import { ScrollView, Text, View } from 'react-native';
+import { PressButton as Pressable, ValueText, LedgerMotion, Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
@@ -64,7 +64,7 @@ export function DashboardTab({
       <Tap onPress={() => router.push('/accounts')} style={{ gap: 8 }}>
         <Text style={[text, styles.label]}>RECORDED BALANCE ›</Text>
         <LedgerMotion key={combined}>
-          <Text style={[s.title, { color: c.text }]}>{money(combined)}</Text>
+          <ValueText style={[s.title, { color: c.text }]}>{money(combined)}</ValueText>
         </LedgerMotion>
       </Tap>
     ),
@@ -295,7 +295,7 @@ function Metric({ label, value, color, text }) {
   return (
     <View style={{ flex: 1, gap: 4 }}>
       <Text style={[text, styles.secondary]}>{label}</Text>
-      <Text style={{ color, fontWeight: '700', fontSize: 16 }}>{value}</Text>
+      <ValueText style={{ color, fontWeight: '700', fontSize: 16 }}>{value}</ValueText>
     </View>
   );
 }

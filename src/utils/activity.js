@@ -59,3 +59,14 @@ export function linePath(values,width) {
   }
   return d;
 }
+
+// Only interpolate normalized heights. The last slot holds a currency amount.
+export function resizeActivityFrame(frame, pointCount) {
+  const last = frame.length - 2;
+  const heights = Array.from({ length: pointCount }, (_, i) => {
+    const position = (i * last) / Math.max(1, pointCount - 1);
+    const left = Math.floor(position);
+    return frame[left] + (frame[Math.ceil(position)] - frame[left]) * (position - left);
+  });
+  return [...heights, frame.at(-1)];
+}

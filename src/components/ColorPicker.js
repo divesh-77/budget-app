@@ -1,5 +1,6 @@
+import { PressButton as Pressable } from './AnimatedUI';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { isHexColor } from '../utils/theme';
 import { hsv, rgb } from '../utils/color';
 
@@ -15,14 +16,15 @@ export function Picker({ field, value, c, change, recent, remember }) {
       </Text>
       {['Hue', 'Saturation', 'Brightness'].map((label, i) => {
         const replace = (n) => channels.map((x, j) => (j === i ? n : x));
-        const update = (e) => {
-          const next = replace(
-            Math.max(0, Math.min(1, e.nativeEvent.locationX / width)),
-          );
+        const updateChannel = (fraction) => {
+          const next = replace(Math.max(0, Math.min(1, fraction)));
           set(next);
-          change(rgb(next));
-          return rgb(next);
+          const hex = rgb(next);
+          change(hex);
+          return hex;
         };
+        const update = (e) => updateChannel(e.nativeEvent.locationX / width);
+        const max = i ? 100 : 360;
         return (
           <View key={label} style={{ gap: 4 }}>
             <Text style={{ color: c.muted }}>
@@ -30,6 +32,15 @@ export function Picker({ field, value, c, change, recent, remember }) {
               {i ? '%' : '°'}
             </Text>
             <View
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={label}
+              accessibilityValue={{ min: 0, max, now: Math.round(channels[i] * max) }}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={({ nativeEvent }) => {
+                const step = nativeEvent.actionName === 'increment' ? 1 : -1;
+                remember(updateChannel(channels[i] + step / max));
+              }}
               onLayout={(e) => measure(e.nativeEvent.layout.width)}
               onStartShouldSetResponder={() => true}
               onResponderGrant={update}

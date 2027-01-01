@@ -1,7 +1,8 @@
+import { PressButton as Pressable } from './AnimatedUI';
 import {original} from "../utils/rates";
 import { AccountPicker } from './AccountPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BottomSheetModal, BottomSheetView } from '@expo/ui/community/bottom-sheet';
 import { SafeAreaView } from 'react-native-safe-area-context';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { MotionPressable } from './AnimatedUI';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { PressButton as Pressable, MotionPressable } from './AnimatedUI';
 import { searchMerchants } from '../data/merchants';
 
 export function MerchantPicker({
