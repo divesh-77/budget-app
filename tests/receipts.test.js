@@ -5,7 +5,7 @@ import {
   getReferencedReceiptUris,
   findOrphanedReceiptUris,
   getReceiptsToDeleteAfterSave,
-} from '../src/utils/receipts.js';
+} from '../src/utils/receiptHelpers.js';
 
 test('normalizeReceiptAttachment validates and preserves metadata', () => {
   assert.equal(normalizeReceiptAttachment(null), null);
