@@ -1,3 +1,4 @@
+import { BackupPanel } from '../components/BackupPanel';
 import { PressButton as Pressable } from '../components/AnimatedUI';
 import { Appearance } from '../components/Appearance';
 import { getContrastingTextColor } from '../utils/theme';
@@ -15,7 +16,7 @@ import { cancelAllNotifications } from '../services/notifications';
 import { THEME_PRESETS } from '../theme/theme';
 const PAGES = {
   appearance: 'Appearance',
-  appIcon: 'App icon',
+  backup: 'Backup and restore',
   landingPage: 'Default landing page',
   amounts: 'Amount visibility',
   motion: 'Motion & haptics',
@@ -58,14 +59,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         </Pressable>
         <Text style={[text, styles.title]}>{PAGES[page]}</Text>
         {page === 'appearance' && <Appearance c={data} preferences={preferences} update={updatePreferences} confirmDelete={confirmDelete} />}
-        {page === 'appIcon' && (
-          <SettingsGroup title="APP ICON" c={data}>
-            <View style={styles.info}>
-              <Text style={[text, { fontSize: 16, fontWeight: '600' }]}>Default icon</Text>
-              <Text style={[text, styles.secondary]}>Alternate app icons are not configured in this build.</Text>
-            </View>
-          </SettingsGroup>
-        )}
+        {page === 'backup' && <BackupPanel c={data} />}
         {page === 'landingPage' && (
           <SettingsGroup title="OPEN THE APP TO" c={data}>
             {LANDING_PAGES.map((destination, index) => (
@@ -281,7 +275,6 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
       <SettingsGroup title="PERSONALIZATION" c={data}>
         <SettingRow icon="⌂" title="Customize Home Screen" detail="Choose and arrange sections" onPress={()=>openPage("customize-home")} c={data}/>
         <SettingRow icon="◐" title="Appearance" detail={selectedThemeName + ' · Theme and accent'} value={labelFor(preferences.appearance)} onPress={() => openPage('appearance')} c={data} />
-        <SettingRow icon="▣" title="App icon" detail="Choose a home screen icon" value="Default" onPress={() => openPage('appIcon')} c={data} />
         <SettingRow icon="⌂" title="Default landing page" detail="Where you start each time" value={preferences.landingPage} onPress={() => openPage('landingPage')} c={data} />
         <SettingRow icon="◉" title="Amount visibility" detail="Keep balances private" value={preferences.amountsVisible === false ? 'Hidden' : 'Visible'} onPress={() => openPage('amounts')} c={data} />
         <SettingRow icon="✳" title="Motion & haptics" detail="Animation and touch feedback" value="Customize" onPress={() => openPage('motion')} c={data} />
@@ -294,6 +287,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
         <SettingRow icon="⌁" title="Exchange rates" detail="Daily quotes and overrides" value={stale(preferences)?"Stale":"Daily"} onPress={() => openPage('exchangeRates')} c={data} last />
       </SettingsGroup>
       <SettingsGroup title="DATA & PRIVACY" c={data}>
+        <SettingRow icon="⇅" title="Backup and restore" detail="Local JSON and CSV files" onPress={()=>openPage('backup')} c={data} />
         <SettingRow icon="⌕" title="Category rules" detail="Review automatic categorization" value={`${(data.rules || []).length}`} onPress={() => openPage('rules')} c={data} />
         <SettingRow icon="!" title="Reset all data" detail="Remove saved budgets and transactions" value="" onPress={() => confirmDelete(() => {
           cancelAllNotifications();

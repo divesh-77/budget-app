@@ -2,14 +2,14 @@ import {fetchRates,stale,withRates} from '../utils/rates';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Appearance, Platform } from 'react-native';
 import { loadBudgetData, saveBudgetData } from '../storage/budgetStorage';
-import { applyBudgetChange } from '../utils/budgetData';
+import { createWriter } from '../utils/writeQueue';
 
 const BudgetDataContext = createContext(null);
 
 export function BudgetDataProvider({ children }) {
   const [data, setData] = useState(null);
   const dataRef = useRef(null);
-  const writeQueueRef = useRef(Promise.resolve());
+
 
   useEffect(() => {
     let active = true;
@@ -33,36 +33,17 @@ export function BudgetDataProvider({ children }) {
     };
   }, []);
 
-  const enqueueWrite = useCallback(next => {
-    const write = writeQueueRef.current
-      .catch(() => undefined)
-      .then(() => saveBudgetData(next));
-    writeQueueRef.current = write;
-    return write;
-  }, []);
-
-  const update = useCallback((change, shouldReportFailure) => {
-    const next = applyBudgetChange(dataRef.current, change);
-    dataRef.current = next;
-    setData(next);
-    const write = enqueueWrite(next);
-    if (shouldReportFailure) {
-      write.catch(error => {
-        console.error('Could not save budget data', error);
-        Alert.alert(
-          'Could not save your data',
-          'Your latest changes may not be stored on this device. Please try again before closing the app.'
-        );
-      });
+  const [persist] = useState(() => createWriter(
+    () => dataRef.current, saveBudgetData, next => {
+      dataRef.current = next;
+      setData(next);
     }
-    return write;
-  }, [enqueueWrite]);
-
+  ));
   const save = useCallback(change => {
-    update(change, true);
-  }, [update]);
-
-  const persist = useCallback(change => update(change, false), [update]);
+    persist(change).catch(error => {
+      Alert.alert('Change not saved', error.message || 'Please try again.');
+    });
+  }, [persist]);
   const setTheme = useCallback(
     appearance => {
       if (Platform.OS !== 'web') {
