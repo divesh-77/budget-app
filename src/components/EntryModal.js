@@ -8,6 +8,7 @@ import { budgetStyles as s } from '../styles/budgetStyles';
 import { MerchantPicker } from './MerchantPicker';
 import { CategoryPicker } from './CategoryPicker';
 import { PaymentMethodPicker } from './PaymentMethodPicker';
+import { ReceiptPicker } from './ReceiptPicker';
 
 const FORM_TITLES = {
   payday: 'Your payday',
@@ -41,6 +42,8 @@ export function EntryModal({
   setAmount,
   note,
   setNote,
+  receipt,
+  setReceipt,
   entryDate,
   setEntryDate,
   fav,
@@ -218,6 +221,7 @@ export function EntryModal({
                     placeholder="Note (optional)"
                     placeholderTextColor={c.muted}
                   />
+                  {setReceipt && <ReceiptPicker receipt={receipt} onChange={change(setReceipt)} c={c} disabled={saving} />}
                   <DateTimeRows label="Date and time" value={entryDate} onChange={change(setEntryDate)} c={c} dark={dark} />
                   {selectChip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
                 </>

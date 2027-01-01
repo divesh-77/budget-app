@@ -22,6 +22,7 @@ import { FloatingActionMenu } from './components/FloatingActionMenu';
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { EntryModal } from './components/EntryModal';
+import { deleteReceiptFile, getReceiptsToDeleteAfterSave } from './utils/receipts';
 import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory, resolveTransactionCategory } from './utils/transactions';
 import { applyCategoryChange } from './utils/categories';
 import { budgetStyles as s } from './styles/budgetStyles';
@@ -43,6 +44,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
   const [name, setName] = useState('');
   const [cat, setCat] = useState('Food');
   const [note, setNote] = useState('');
+  const [receipt, setReceipt] = useState(null);
   const [splitCat, setSplitCat] = useState(null);
   const [splitAmount, setSplitAmount] = useState('');
   const [fav, setFav] = useState(false);
@@ -116,6 +118,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     setCat(getDefaultExpenseCategory(CATS));
     setSubcategory('');
     setNote('');
+    setReceipt(null);
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
@@ -148,6 +151,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     );
     setManualCategorySelected(true);
     setNote(transaction.note || '');
+    setReceipt(transaction.receipt || null);
     setPaymentMethod(transaction.paymentMethod || 'Cash');
     setEntryDate(new Date(transaction.date));
     setFav(false);
@@ -249,12 +253,19 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
           amount: Number(amount)===Number(form.initialAmount)?form.item.amount:value,
           ...(Number(amount)!==Number(form.initialAmount)&&{conversion:original(enteredAmount,preferences)}),
           note,
+          receipt: receipt || null,
           date: entryDate.toISOString(),
           merchant: editedMerchant || null,
           paymentMethod, accountId,
         }),
         ...(editedMerchant && { recentMerchants: [editedMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
       });
+      const staleUris = getReceiptsToDeleteAfterSave(
+        form.item.receipt,
+        receipt,
+        data.items.filter((i) => i.id !== form.item.id),
+      );
+      staleUris.forEach((uri) => { deleteReceiptFile(uri); });
     } else {
       const category = resolveTransactionCategory({
         type: kind,
@@ -265,7 +276,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         manualOverride: manualCategorySelected,
       });
       const transactionMerchant = kind === 'expense' ? merchant.trim() : '';
-      const base = { accountId,type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
+      const base = { accountId,type: kind, note: note.trim(), receipt: receipt || null, subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
@@ -486,7 +497,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
         {!preview&&(tab === 'Home' || tab === 'History') && (
           <FloatingActionMenu c={c} feedback={feedback} undo={undoDelete} onAction={kind => open(kind)} />
         )}
-        <EntryModal accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
+        <EntryModal accounts={data.accounts} accountId={accountId} setAccountId={setAccountId} key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} receipt={receipt} setReceipt={setReceipt} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </Screen>
   );
 }

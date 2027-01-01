@@ -1,9 +1,11 @@
-import { ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MotionModal as Modal, MotionPressable, Slide } from './AnimatedUI';
 
 export function TransactionDetails({ accountName,hidden,transaction, c, money, onClose, onEdit, onDuplicate, onDelete }) {
+  const [receiptOpen, setReceiptOpen] = useState(false);
   if (!transaction) return null;
   const date = new Date(transaction.date);
 
@@ -34,12 +36,40 @@ export function TransactionDetails({ accountName,hidden,transaction, c, money, o
             <DetailRow label="Date" value={date.toLocaleDateString()} c={c} />
             <DetailRow label="Time" value={date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} c={c} />
             <DetailRow label="Note" value={transaction.note || 'No note'} c={c} />
+            {transaction.receipt?.uri && (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={{ color: c.text, opacity: 0.6, fontSize: 15 }}>Receipt</Text>
+                <MotionPressable accessibilityRole="button" onPress={() => setReceiptOpen(true)}>
+                  <Image
+                    source={{ uri: transaction.receipt.uri }}
+                    style={{ width: '100%', height: 180, borderRadius: 14, backgroundColor: c.bg }}
+                    resizeMode="cover"
+                  />
+                </MotionPressable>
+              </View>
+            )}
           </View>
           <ActionButton label="Edit transaction" color={c.accent} c={c} onPress={onEdit} />
           <ActionButton label="Duplicate transaction" color={c.positive} c={c} onPress={onDuplicate} />
           <ActionButton label="Delete transaction" color={c.negative} c={c} onPress={onDelete} />
           </Slide>
         </ScrollView>
+        {transaction.receipt?.uri && (
+          <Modal visible={receiptOpen} presentationStyle="fullScreen" onRequestClose={() => setReceiptOpen(false)}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 }}>
+                <MotionPressable accessibilityRole="button" onPress={() => setReceiptOpen(false)}>
+                  <Text style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>Close</Text>
+                </MotionPressable>
+                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>Receipt</Text>
+                <View style={{ width: 44 }} />
+              </View>
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+                <Image source={{ uri: transaction.receipt.uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+              </View>
+            </SafeAreaView>
+          </Modal>
+        )}
       </SafeAreaView>
     </Modal>
   );
