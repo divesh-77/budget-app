@@ -1,5 +1,6 @@
+import {router} from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,8 +12,8 @@ import { fromBaseCurrency } from '../utils/financial';
 import { COLORS } from '../theme/theme';
 import { MotionPressable } from './AnimatedUI';
 
-export function Profile({ data, c, onSave }) {
-  const [draft, setDraft] = useState(null);
+export function Profile({ data, c, onSave, editing }) {
+
   const [busy, setBusy] = useState(false);
   const current = {
     name: '', username: '', age: '', occupation: '', income: null, savings: null,
@@ -20,8 +21,16 @@ export function Profile({ data, c, onSave }) {
   };
   const preferences = data.preferences || {};
   const currency = CURRENCIES.find(item => item.code === preferences.defaultCurrency) || CURRENCIES[0];
+  const [draft,setDraft]=useState(()=>({
+          ...current,
+          budget: String(Math.round(fromBaseCurrency(data.budget || 0, currency.code, preferences.exchangeRates) * 100) / 100 || ''),
+          payday: String(data.payday || ''),
+          income: current.income == null ? '' : String(Math.round(fromBaseCurrency(current.income, currency.code, preferences.exchangeRates) * 100) / 100),
+          savings: current.savings == null ? '' : String(Math.round(fromBaseCurrency(current.savings, currency.code, preferences.exchangeRates) * 100) / 100),
+          salaryDate: current.salaryDate == null ? '' : String(current.salaryDate),
+  }));
   const accent = c.accent;
-  const close = () => { if (!busy) setDraft(null); };
+  const close = () => { if (!busy) router.back(); };
   const update = (key, value) => setDraft(old => ({ ...old, [key]: value }));
 
   async function submit() {
@@ -30,7 +39,13 @@ export function Profile({ data, c, onSave }) {
       const change = buildProfileChange(draft, data);
       setBusy(true);
       await onSave(change);
-      setDraft(null);
+      if(current.pictureUri && current.pictureUri!==draft.pictureUri){
+        try {
+          const file=new File(current.pictureUri);
+          if(file.exists)file.delete();
+        } catch(error){console.warn('Old avatar cleanup failed',error)}
+      }
+      router.back();
     } catch (error) {
       Alert.alert('Could not save profile', error.message);
     } finally {
@@ -78,8 +93,8 @@ export function Profile({ data, c, onSave }) {
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.82 });
     if (result.canceled) return;
     try {
-      const destination = new File(Paths.document, 'profile-avatar.jpg');
-      if (destination.exists) destination.delete();
+      const destination = new File(Paths.document, `profile-avatar-${Date.now()}.jpg`);
+
       await new File(result.assets[0].uri).copy(destination);
       update('pictureUri', destination.uri);
     } catch {
@@ -88,12 +103,6 @@ export function Profile({ data, c, onSave }) {
   }
 
   function removePicture() {
-    if (draft.pictureUri) {
-      try {
-        const file = new File(draft.pictureUri);
-        if (file.exists) file.delete();
-      } catch {}
-    }
     update('pictureUri', null);
   }
 
@@ -118,23 +127,16 @@ export function Profile({ data, c, onSave }) {
     );
   }
 
+  if(!editing)return <MotionPressable accessibilityRole="button" accessibilityLabel="Edit profile"
+    onPress={()=>router.push('/settings/profile')} style={{backgroundColor:c.card,padding:20,borderRadius:24,flexDirection:'row',gap:16,alignItems:'center'}}>
+    {avatar(current,66)}
+    <View style={{flex:1,gap:5}}>
+      <Text style={{fontSize:21,fontWeight:'700',color:c.text}}>{current.name||'My profile'}</Text>
+      {!!(current.username||current.occupation)&&<Text style={{color:c.muted}}>{current.username?'@'+current.username:current.occupation}</Text>}
+      <Text style={{color:c.accent,fontWeight:'600'}}>Edit profile  ›</Text>
+    </View>
+  </MotionPressable>;
   return (
-    <>
-      <MotionPressable
-        accessibilityRole="button"
-        accessibilityLabel="Edit profile"
-        onPress={() => setDraft({
-          ...current,
-          budget: String(Math.round(fromBaseCurrency(data.budget || 0, currency.code, preferences.exchangeRates) * 100) / 100 || ''),
-          payday: String(data.payday || ''),
-          income: current.income == null ? '' : String(Math.round(fromBaseCurrency(current.income, currency.code, preferences.exchangeRates) * 100) / 100),
-          savings: current.savings == null ? '' : String(Math.round(fromBaseCurrency(current.savings, currency.code, preferences.exchangeRates) * 100) / 100),
-          salaryDate: current.salaryDate == null ? '' : String(current.salaryDate),
-        })}>
-        {avatar(current, 44)}
-      </MotionPressable>
-      {draft && (
-        <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
           <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
             <StatusBar style={c.dark ? 'light' : 'dark'} />
             <View style={[profileStyles.row, profileStyles.padding]}>
@@ -205,9 +207,7 @@ export function Profile({ data, c, onSave }) {
               </Text>
             </ScrollView>
           </SafeAreaView>
-        </Modal>
-      )}
-    </>
+
   );
 }
 

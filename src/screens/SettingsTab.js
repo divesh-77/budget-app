@@ -1,3 +1,4 @@
+import {Profile} from '../components/Profile';
 import {RateSource} from '../components/RateSource';
 import {useBudgetData} from '../hooks/useBudgetData';
 import {stale} from '../utils/rates';
@@ -463,6 +464,7 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
 
   return (
     <View style={styles.page}>
+      <Profile data={data} c={data}/>
       <Text style={[text, styles.intro]}>A little more control, without the clutter.</Text>
       <SettingsGroup title="PERSONALIZATION" c={data}>
         <SettingRow icon="◒" title="Theme" detail="Choose a built-in or custom palette" value={selectedThemeName} onPress={() => openPage('themes')} c={data} />

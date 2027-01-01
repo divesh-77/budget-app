@@ -85,6 +85,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
 
   if (!data) return null;
 
+  if(tab==='Settings' && routePage==='profile')return <Profile data={{ ...data, dark }} c={c} onSave={persist} editing/>;
   const page = routePage || 'Limits';
   const view = routeView || 'Overview';
   const BLUE = c.accent;
@@ -461,7 +462,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
     <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
         <View style={[s.between, s.pad]}>
           <Text style={[s.title, { color: c.text }]}>{tab}</Text>
-          {tab === 'Home' && <Profile data={{ ...data, dark }} c={c} onSave={persist} />}
+
         </View>
         {tab === 'History' ? (
           <TransactionsTab deleteTransaction={deleteTransaction} data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />
