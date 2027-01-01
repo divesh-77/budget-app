@@ -1,3 +1,4 @@
+import {categoryFor, validSubcategory} from '../utils/categories';
 import {useBudgetData} from '../hooks/useBudgetData';
 import { PressButton as Pressable } from './AnimatedUI';
 import {original} from "../utils/rates";
@@ -155,8 +156,8 @@ export function CommitmentManager({
             id: `bnpl-down-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             bnplPlanId: plan.id, downPayment: true,
             type: 'expense',
-            category: 'Buy Now, Pay Later',
-            subcategory: provider,
+            category: categoryFor(data,'Buy Now, Pay Later'),
+            subcategory: validSubcategory(data.categories,categoryFor(data,'Buy Now, Pay Later'),provider),
             merchant: name.trim() || provider,
             accountId,conversion:original(down,preferences),amount: downLkr,
             note: `${provider} down payment`,

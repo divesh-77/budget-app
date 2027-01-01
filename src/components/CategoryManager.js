@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { CURRENCY } from '../constants/budget';
-import { categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
+import { validCategoryName, categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
 import { fromBaseCurrency, toBaseCurrency } from '../utils/financial';
 import { MotionModal as Modal, LedgerMotion, MotionPressable, Slide } from './AnimatedUI';
 
@@ -11,6 +11,7 @@ const ICONS = ['🍲', '🛺', '🧾', '🛒', '🎲', '🗂️', '🏷️', '�
 const COLORS = ['#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6', '#94A3B8', '#EF4444', '#22C55E'];
 
 export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
+  const initialBudget = useRef(null);
   const [editing, setEditing] = useState(null);
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('🏷️');
@@ -21,7 +22,21 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   const [reassignTo, setReassignTo] = useState('');
   const [expandedGroup, setExpandedGroup] = useState('Everyday');
 
+  const pending = useRef(false);
+  const [busy,setBusy] = useState(false);
+  const commit = async change => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await onSave(change);
+      setEditing(null);
+      onClose();
+    } catch(error) { Alert.alert('Could not save category',error.message); }
+    finally { pending.current=false; setBusy(false); }
+  };
   const close = () => {
+    if (pending.current) return;
     setEditing(null);
     onClose();
   };
@@ -31,6 +46,8 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   const currency = preferences.defaultCurrency || CURRENCY.code;
   const openNew = () => {
     setEditing('');
+    initialBudget.current = null;
+    setSubcategory('');
     setName('');
     setIcon('🏷️');
     setColor(COLORS[0]);
@@ -40,23 +57,25 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   };
   const openEdit = (key, value) => {
     setEditing(key);
+    setSubcategory('');
     setName(key);
     setIcon(value.icon || '🏷️');
     setColor(value.color || COLORS[0]);
     const displayedBudget = fromBaseCurrency(
-      value.budget || 0,
+      data.limits?.[key] || 0,
       currency,
       preferences.exchangeRates
     );
-    setBudget(value.budget ? String(Math.round(displayedBudget * 100) / 100) : '');
+    initialBudget.current={text:data.limits?.[key] ? String(Math.round(displayedBudget * 100) / 100) : '', value:data.limits?.[key]||0};
+    setBudget(initialBudget.current.text);
     setSubcategories(value.subcategories || []);
     setReassignTo('');
   };
   const saveCategory = () => {
     const cleanName = name.trim();
     if (!cleanName) return Alert.alert('Category name required', 'Enter a name for this category.');
-    if (editing && editing !== cleanName && categories[cleanName])
-      return Alert.alert('Category already exists', 'Choose a different name.');
+    if (!validCategoryName(cleanName,categories,editing))
+      return Alert.alert('Invalid or duplicate category', 'Choose another unique name.');
     const amount = Number(budget || 0);
     if (!Number.isFinite(amount) || amount < 0)
       return Alert.alert('Invalid budget', 'Enter zero or a positive category budget.');
@@ -69,20 +88,20 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
         return Alert.alert('Exchange rate required', error.message);
       }
     }
-    if (!Number.isFinite(baseAmount))
+    if (budget===initialBudget.current?.text) baseAmount=initialBudget.current.value;
+    if (!Number.isSafeInteger(Math.round(baseAmount*100)))
       return Alert.alert('Invalid budget', 'Enter a budget within the supported amount range.');
     const next = { ...categories };
     if (editing && editing !== cleanName) {
       delete next[editing];
     }
-    next[cleanName] = { name: cleanName, icon, color, budget: baseAmount, subcategories };
-    onSave({ categories: next, renamedCategory: editing && editing !== cleanName ? { from: editing, to: cleanName } : null });
-    setEditing(cleanName);
+    next[cleanName] = { ...categories[editing], name: cleanName, icon, color, subcategories };
+    commit({ name:cleanName, editing, limit:baseAmount, categories: next, renamedCategory: editing && editing !== cleanName ? { from: editing, to: cleanName } : null });
   };
   const addSubcategory = () => {
     const clean = subcategory.trim();
     if (!clean) return;
-    if (!subcategories.includes(clean)) setSubcategories([...subcategories, clean]);
+    if (!subcategories.some(v=>v.toLowerCase()===clean.toLowerCase())) setSubcategories([...subcategories, clean]);
     setSubcategory('');
   };
 
@@ -107,9 +126,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            setEditing(null);
-            setReassignTo('');
-            onSave({
+            commit({
               categories: Object.fromEntries(Object.entries(categories).filter(([name]) => name !== key)),
               deletedCategory: { from: key, to: target },
             });
@@ -148,8 +165,8 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
                       <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{value.icon || '🏷️'}  {key}</Text>
                       <Text style={{ color: c.text, fontWeight: '700' }}>{money(spending)}</Text>
                     </View>
-                    {value.budget > 0 && (
-                      <Text style={{ color: c.text, opacity: 0.65 }}>{money(spending)} of {money(value.budget)} budget</Text>
+                    {data.limits?.[key] > 0 && (
+                      <Text style={{ color: c.text, opacity: 0.65 }}>{money(spending)} of {money(data.limits?.[key])} budget</Text>
                     )}
                     {(value.subcategories || []).length > 0 && (
                       <Text style={{ color: c.text, opacity: 0.65 }}>{value.subcategories.join(' · ')}</Text>
@@ -202,7 +219,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
                   ))}
                 </>
               )}
-              <MotionPressable onPress={saveCategory} style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}><Text style={{ color: c.accentText, textAlign: 'center', fontWeight: '700' }}>Save category</Text></MotionPressable>
+              <MotionPressable disabled={busy} onPress={saveCategory} style={{ backgroundColor: c.accent, borderRadius: 14, padding: 15 }}><Text style={{ color: c.accentText, textAlign: 'center', fontWeight: '700' }}>{busy?'Saving…':'Save category'}</Text></MotionPressable>
               {editing && <MotionPressable onPress={() => deleteCategory(editing)} style={{ backgroundColor: c.soft, borderRadius: 14, padding: 15 }}><Text style={{ color: c.negative, textAlign: 'center', fontWeight: '700' }}>Delete category</Text></MotionPressable>}
               <MotionPressable onPress={() => setEditing(null)} style={{ padding: 10 }}><Text style={{ color: c.text, textAlign: 'center' }}>Back</Text></MotionPressable>
             </View>

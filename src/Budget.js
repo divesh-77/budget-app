@@ -23,7 +23,7 @@ import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { EntryModal } from './components/EntryModal';
 import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory, resolveTransactionCategory } from './utils/transactions';
-import { applyCategoryChange } from './utils/categories';
+import { applyCategoryChange, categoryFor, validSubcategory } from './utils/categories';
 import { budgetStyles as s } from './styles/budgetStyles';
 import { DashboardTab } from './screens/DashboardTab';
 import { TransactionsTab } from './screens/TransactionsTab';
@@ -178,8 +178,9 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     setFeedback(notice('Transaction duplicated'));
     setSelectedTransaction(null);
   };
-  const saveCategories = change => save(applyCategoryChange(data, change));
+  const saveCategories = change => persist(current=>applyCategoryChange(current, change));
   const selectCategory = category => {
+    if (category !== cat) setSubcategory('');
     setCat(category);
     setManualCategorySelected(true);
   };
@@ -195,6 +196,15 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
 
   const submit = async () => {
     const enteredAmount = parseAmount(amount);
+    if (form.kind === 'limit' && enteredAmount === 0 && amount.trim()) {
+      await persist(current => {
+        const limits = {...current.limits};
+        delete limits[form.goal];
+        return {...current,limits};
+      });
+      setForm(null);
+      return;
+    }
     if (form.kind !== 'rule' && !(enteredAmount > 0)) return Alert.alert('Enter an amount above 0');
     let value = enteredAmount;
     if (form.kind !== 'rule' && form.kind !== 'payday') {
@@ -208,7 +218,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
-    else if (kind === 'limit') save({ limits: { ...data.limits, [goal]: value } });
+    else if (kind === 'limit') await persist(current=>({...current, limits: { ...current.limits, [goal]: value } }));
     else if (kind === 'goal') save({ goals: [...data.goals, { id, name: name.trim() || 'My goal', target: value, saved: 0 }] });
     else if (kind === 'deposit') save({ goals: data.goals.map(g => (g.id === goal ? { ...g, saved: g.saved + value } : g)) });
     else if (kind === 'payday') {
@@ -360,9 +370,9 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     const transaction = {
       id: `bnpl-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: 'expense',
-      category: 'Buy Now, Pay Later',
+      category: categoryFor(data,'Buy Now, Pay Later'),
       conversion,
-      subcategory: plan.provider,
+      subcategory: validSubcategory(CATS,categoryFor(data,'Buy Now, Pay Later'),plan.provider),
       merchant: plan.merchant || plan.provider,
       amount: amountLkr,
       note: `${plan.provider} installment payment`,
@@ -400,8 +410,8 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
     const transaction = {
       id: `subscription-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: 'expense',
-      category: 'Subscriptions',
-      subcategory: subscription.group || 'Membership',
+      category: categoryFor(data,'Subscriptions'),
+      subcategory: validSubcategory(CATS,categoryFor(data,'Subscriptions'),subscription.group),
       merchant: subscription.name,
       amount: remaining,
       note: `${subscription.name} subscription payment`,
@@ -427,7 +437,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
   const balance = net * months;
   const biggest = Object.keys(CATS).map(k => [k, sum(expenses.filter(i => i.category === k))]).sort((a, b) => b[1] - a[1])[0] || ['None', 0];
   const over = Object.keys(CATS).filter(k => {
-    const limit = CATS[k]?.budget || data.limits?.[k] || 0;
+    const limit = data.limits?.[k] || 0;
     return limit && sum(expenses.filter(i => i.category === k)) > limit;
   });
   const debtLeft = (data.debts || []).reduce((t, d) => t + d.total - d.paid, 0);
@@ -477,7 +487,7 @@ export default function Budget({ preview, tab, page: routePage, view: routeView 
             {preferences.automatic && <RateSource c={c}/>}
           </ScrollView>
         )}
-        <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />
+        <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={saveCategories} />
         <TransactionDetails accountName={data.accounts.find(a=>a.id===selectedTransaction?.accountId)?.name} hidden={preferences.amountsVisible===false} transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
         <MerchantDirectory
           visible={merchantDirectoryVisible}

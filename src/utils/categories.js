@@ -52,35 +52,84 @@ export function subcategorySpending(items, categoryName, subcategoryName, today 
   }, 0);
 }
 
+const normalized = name => name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+
+export function validCategoryName(name, categories, editing) {
+  const key = normalized(name);
+  return Boolean(key) && !['income','all','__proto__','constructor','prototype'].includes(key) &&
+    !/[\x00-\x1f\x7f]/.test(name) &&
+    !Object.keys(categories).some(k => k !== editing && normalized(k) === key);
+}
+
+export function validSubcategory(categories, category, value) {
+  return value && categories[category]?.subcategories?.includes(value) ? value : null;
+}
+
+export function categoryFor(data, name) {
+  const categories = data.categories || {};
+  const key = data.categoryAliases?.[name] || name;
+  if (Object.hasOwn(categories,key)) return key;
+  return Object.hasOwn(categories,'Other') ? 'Other' : Object.keys(categories)[0] || name;
+}
+
+// Explicit limits take priority, including an intentional zero. Store the
+// old conflicting positive values for recovery, outside live calculations.
+export function migrateCategoryLimits(data) {
+  const limits = {...data.limits};
+  const archived = {...data.legacyCategoryBudgets};
+  const categories = Object.fromEntries(Object.entries(data.categories).map(([name, category]) => {
+    const { budget, ...rest } = category;
+    if (Number.isFinite(budget) && budget > 0) {
+      if (!Object.hasOwn(limits,name)) limits[name]=budget;
+      else if (budget !== limits[name]) archived[name]=budget;
+    }
+    return [name,rest];
+  }));
+  return {...data, categories, limits, ...(Object.keys(archived).length && {legacyCategoryBudgets:archived})};
+}
+
 export function applyCategoryChange(data, change) {
-  let items = data.items || [];
-  let rules = data.rules || [];
-  let favorites = data.favorites || [];
-  const limits = { ...(data.limits || {}) };
-
-  const remap = (list, from, to) =>
-    list.map(entry => (entry.category === from ? { ...entry, category: to } : entry));
-
-  if (change.renamedCategory) {
-    const { from, to } = change.renamedCategory;
-    items = remap(items, from, to);
-    rules = remap(rules, from, to);
-    favorites = remap(favorites, from, to);
-    if (Object.prototype.hasOwnProperty.call(limits, from)) {
-      if (!Object.prototype.hasOwnProperty.call(limits, to)) {
-        limits[to] = limits[from];
-      }
-      delete limits[from];
+  const limits = {...data.limits};
+  const mapping = change.renamedCategory || change.deletedCategory;
+  const {from,to} = mapping || {};
+  const categories = {...data.categories};
+  const categoryAliases = {...data.categoryAliases};
+  if (mapping) {
+    if (!Object.hasOwn(categories,from)) throw RangeError('The category no longer exists.');
+    if (change.deletedCategory && (!Object.hasOwn(categories,to) || from===to))
+      throw RangeError('Select a different existing category.');
+    if (change.renamedCategory && !validCategoryName(to, categories, from))
+      throw RangeError('Choose a unique category name.');
+    if (change.renamedCategory && Object.hasOwn(limits,from)) limits[to]=limits[from];
+    delete limits[from];
+    delete categories[from];
+    for (const name of Object.keys(categoryAliases)) {
+      if (categoryAliases[name]===from) categoryAliases[name]=to;
+    }
+    categoryAliases[from]=to;
+  }
+  const name = change.name || change.renamedCategory?.to;
+  if (name) {
+    if (!validCategoryName(name, categories, change.editing))
+      throw RangeError('Choose a unique category name.');
+    categories[name]=change.categories[name];
+    delete categoryAliases[name];
+    if (change.limit !== undefined) {
+      if (change.limit>0) limits[name]=change.limit;
+      else delete limits[name];
     }
   }
-
-  if (change.deletedCategory) {
-    const { from, to } = change.deletedCategory;
-    items = remap(items, from, to);
-    rules = remap(rules, from, to);
-    favorites = remap(favorites, from, to);
-    delete limits[from];
+  const result={...data,categories,limits,categoryAliases};
+  for (const key of ['items','rules','favorites','customMerchants','templates','favoriteMerchants','recentMerchants','subscriptions','bnplPlans','bills']) {
+    if (!Array.isArray(data[key])) continue;
+    result[key]=data[key].map(entry=>{
+      if (!entry?.category) return entry;
+      const category = entry.category===from ? to : entry.category;
+      if (category!==name && category!==to) return entry;
+      return {...entry,category,...(entry.subcategory&&{
+        subcategory:validSubcategory(categories,category,entry.subcategory)
+      })};
+    });
   }
-
-  return { categories: change.categories, items, rules, favorites, limits };
+  return result;
 }

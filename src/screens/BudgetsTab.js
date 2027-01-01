@@ -172,7 +172,7 @@ export function BudgetsTab({
               </Pressable>
               {expandedCategoryGroup === group.title && group.categories.map(([k, category]) => {
                 const total = sum(expenses.filter(i => i.category === k));
-                const limit = category.budget || data.limits?.[k] || 0;
+                const limit = data.limits?.[k] || 0;
                 const color = category.color || '#94A3B8';
                 return (
                   <Tap key={k} style={card} onPress={() => open('limit', k)}>

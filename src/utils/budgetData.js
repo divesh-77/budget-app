@@ -1,3 +1,4 @@
+import {migrateCategoryLimits} from './categories.js';
 import {linkLegacyPayments} from './payments.js';
 import { initialAccounts } from './accounts.js';
 import { BUDGET_STORAGE_KEY, CATEGORY_PRESETS, STORAGE_VERSION } from '../constants/budget.js';
@@ -13,7 +14,6 @@ export function buildDefaultCategories() {
         color: preset.color,
         icon: preset.icon,
         subcategories: [...preset.subcategories],
-        budget: 0,
       },
     ])
   );
@@ -67,7 +67,7 @@ export function migrateBudgetData(raw) {
 
   data.items = data.items.map(item => item.accountId ? item : {...item,accountId:'legacy'});
   data.version = STORAGE_VERSION;
-  return linkLegacyPayments(data);
+  return linkLegacyPayments(migrateCategoryLimits(data));
 }
 
 export function parseBudgetData(value) {
