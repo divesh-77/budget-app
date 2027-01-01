@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { MotionPressable } from './AnimatedUI';
+import { searchMerchants } from '../data/merchants';
+
+export function MerchantPicker({
+  c,
+  text,
+  selectedMerchant,
+  onSelect,
+  customMerchants = [],
+  recentMerchants = [],
+  favoriteMerchants = [],
+  onAddCustomMerchant,
+}) {
+  const [query, setQuery] = useState('');
+  const results = searchMerchants(query, customMerchants).slice(0, 12);
+
+  return (
+    <View style={{ gap: 8 }}>
+      <TextInput
+        style={{ backgroundColor: c.soft, color: c.text, borderRadius: 12, padding: 12, fontSize: 16 }}
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search merchant (e.g. Keells, PickMe, CEB)"
+        placeholderTextColor="#888"
+      />
+      {recentMerchants.length > 0 && !query && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {recentMerchants.slice(0, 6).map(name => (
+            <MotionPressable
+              key={'rec-' + name}
+              onPress={() => onSelect({ name })}
+              style={{
+                backgroundColor: selectedMerchant === name ? '#2E92E4' : c.soft,
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}>
+              <Text style={{ color: selectedMerchant === name ? '#fff' : c.text, fontSize: 14 }}>
+                🕒 {name}
+              </Text>
+            </MotionPressable>
+          ))}
+        </ScrollView>
+      )}
+      {favoriteMerchants.length > 0 && !query && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {favoriteMerchants.map(name => (
+            <MotionPressable
+              key={'fav-' + name}
+              onPress={() => onSelect({ name })}
+              style={{
+                backgroundColor: selectedMerchant === name ? '#2E92E4' : c.soft,
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}>
+              <Text style={{ color: selectedMerchant === name ? '#fff' : c.text, fontSize: 14 }}>
+                ★ {name}
+              </Text>
+            </MotionPressable>
+          ))}
+        </ScrollView>
+      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {results.map(m => {
+          const active = selectedMerchant === m.name;
+          return (
+            <MotionPressable
+              key={m.id || m.name}
+              onPress={() => onSelect(m)}
+              style={{
+                backgroundColor: active ? '#2E92E4' : c.soft,
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}>
+              <Text style={{ color: active ? '#fff' : c.text, fontSize: 14 }}>
+                {m.icon || '🏪'} {m.name}
+              </Text>
+            </MotionPressable>
+          );
+        })}
+        {query.trim().length > 1 && results.length === 0 && onAddCustomMerchant && (
+          <MotionPressable
+            onPress={() => {
+              onAddCustomMerchant(query.trim());
+              onSelect({ name: query.trim() });
+              setQuery('');
+            }}
+            style={{ backgroundColor: '#2E92E4', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}>
+            <Text style={{ color: '#fff', fontWeight: '600' }}>+ Add "{query.trim()}"</Text>
+          </MotionPressable>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
