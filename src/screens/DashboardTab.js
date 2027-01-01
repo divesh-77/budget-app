@@ -14,7 +14,7 @@ export function DashboardTab({
   c,
   text,
   card,
-  greeting,
+  greeting, quote,
   spent,
   income,
   wait,
@@ -40,7 +40,10 @@ export function DashboardTab({
   const items=active==='all'?data.items:data.items.filter(i=>i.accountId===active);
   return (
     <>
-      <Text style={[text,{fontSize:21,fontWeight:"700"}]}>{greeting}</Text>
+      <View style={styles.welcome}>
+        <Text style={[text,{fontSize:21,fontWeight:'700'}]}>{greeting}</Text>
+        <Text style={{color:c.muted,fontSize:14,lineHeight:20}}>{quote}</Text>
+      </View>
       <View style={[card,styles.hero]}>
         <Tap onPress={()=>router.push('/accounts')} style={{gap:8}}>
           <Text style={[text,styles.label]}>RECORDED BALANCE  ›</Text>

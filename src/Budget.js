@@ -1,3 +1,4 @@
+import {useColomboClock} from './hooks/useColomboClock';
 import {original} from './utils/rates';
 import {RateSource} from './components/RateSource';
 import { notice, restore } from './utils/feedback';
@@ -82,7 +83,9 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
     if (routes[data.preferences?.landingPage]) router.replace(routes[data.preferences.landingPage]);
   }, [data, tab]);
 
+  const {hour,quote}=useColomboClock(tab==='Home');
   if (!data) return null;
+  if(tab==='Preview')return <Profile data={data} c={c} preview/>;
 
   if(tab==='Settings' && routePage==='profile')return <Profile data={{ ...data, dark }} c={c} onSave={persist} editing/>;
   const page = routePage || 'Limits';
@@ -97,7 +100,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const RED = c.negative;
   const money = n => preferences.amountsVisible === false ? '••••' : formatMoney(n, preferences);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
-  const hour = new Date().getHours();
+
   const greeting = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (profileName ? `, ${profileName.split(/\s+/)[0]}` : '');
   const text = { color: c.text, fontSize: 16 };
   const card = [s.card, { backgroundColor: c.card }];
@@ -447,6 +450,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
     <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
         <View style={[s.between, s.pad]}>
           <Text style={[s.title, { color: c.text }]}>{tab}</Text>
+          {tab==='Home'&&<Profile data={data} c={c} home/>}
 
         </View>
         {tab === 'History' ? (
@@ -454,7 +458,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
         ) : (
           <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
             <Slide key={tab}>
-              {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} icons={ICONS} money={money} green={GREEN} red={RED} open={open} row={row} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
+              {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} quote={quote} spent={spent} income={income} wait={wait} remaining={remaining} icons={ICONS} money={money} green={GREEN} red={RED} open={open} row={row} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
               {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} today={today} money={money} green={GREEN} red={RED} chip={chip} row={row} bar={bar} open={open} />}
               {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
               {tab === 'Settings' && <SettingsTab key={routePage || 'settings'} page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}

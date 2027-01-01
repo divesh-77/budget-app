@@ -12,7 +12,7 @@ import { fromBaseCurrency } from '../utils/financial';
 import { COLORS } from '../theme/theme';
 import { MotionPressable } from './AnimatedUI';
 
-export function Profile({ data, c, onSave, editing }) {
+export function Profile({ data, c, onSave, editing, home, preview }) {
 
   const [busy, setBusy] = useState(false);
   const current = {
@@ -127,6 +127,21 @@ export function Profile({ data, c, onSave, editing }) {
     );
   }
 
+  if(home)return <MotionPressable accessibilityRole="button" accessibilityLabel="Preview profile" onPress={()=>router.push('/profile-preview')}>{avatar(current,44)}</MotionPressable>;
+  if(preview)return <SafeAreaView style={{flex:1,backgroundColor:c.bg}}>
+    <ScrollView contentContainerStyle={{padding:20,gap:22}}>
+      <MotionPressable onPress={()=>router.back()}><Text style={{color:accent,fontSize:17}}>‹ Home</Text></MotionPressable>
+      <View style={{alignItems:'center',gap:10}}>
+        {avatar(current,92)}
+        <Text style={{fontSize:24,fontWeight:'700',color:c.text}}>{current.name||'My profile'}</Text>
+        {!!current.username&&<Text style={{color:c.muted,fontSize:16}}>@{current.username.replace(/^@+/,'')}</Text>}
+      </View>
+      {(!!current.occupation||!!current.age||!!data.payday)&&<View style={[profileStyles.card,{backgroundColor:c.card}]}>
+        {[['Occupation',current.occupation],['Age',current.age],['Payday',data.payday?'Day '+data.payday:null]].filter(([,v])=>v).map(([key,v])=>
+          <View key={key} style={profileStyles.row}><Text style={{color:c.muted}}>{key}</Text><Text style={{color:c.text,flexShrink:1}}>{v}</Text></View>)}
+      </View>}
+    </ScrollView>
+  </SafeAreaView>;
   if(!editing)return <MotionPressable accessibilityRole="button" accessibilityLabel="Edit profile"
     onPress={()=>router.push('/settings/profile')} style={{backgroundColor:c.card,padding:20,borderRadius:24,flexDirection:'row',gap:16,alignItems:'center'}}>
     {avatar(current,66)}
