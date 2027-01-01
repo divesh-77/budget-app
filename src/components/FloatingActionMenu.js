@@ -1,3 +1,4 @@
+import {useRouter,useLocalSearchParams} from 'expo-router';
 import {floatingBottom} from '../utils/feedback';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +9,13 @@ import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
 import { MotionPressable, Slide } from './AnimatedUI';
 
 export function FloatingActionMenu({ c, feedback, undo, onAction }) {
+  const {entry}=useLocalSearchParams();
+  const router=useRouter();
+  useEffect(()=>{
+    if(entry!=='expense' && entry!=='income')return;
+    const timer=setTimeout(()=>{router.setParams({entry:''});onAction(entry)},0);
+    return ()=>clearTimeout(timer);
+  },[entry,router,onAction]);
   const bottom = floatingBottom(Platform.OS, useSafeAreaInsets().bottom);
   const reduced = useReduceMotion();
   const [last, setLast] = useState(null);

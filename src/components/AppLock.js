@@ -1,3 +1,4 @@
+import { useWidgetSync, widgetsEnabled } from './WidgetSync';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +22,7 @@ export function AppLock({ children }) {
   const { data, loadFailed } = useBudgetData();
   const [minutes, setMinutes] = useState(null);
   const [phase, setPhase] = useState(native ? 'starting' : 'open');
+  useWidgetSync(data, phase !== 'open' || minutes !== null);
   const [message, say] = useState('');
   const [working, setWorking] = useState(false);
   const last = useRef(0),
@@ -167,6 +169,7 @@ export function AppLock({ children }) {
 
 export function SecurityPanel({ c }) {
   const { minutes, authenticate, message, working } = useContext(Lock);
+  const { data, save } = useBudgetData();
   return (
     <>
       <Text style={{ color: c.text, lineHeight: 22 }}>
@@ -179,6 +182,29 @@ export function SecurityPanel({ c }) {
         are not encrypted by the app lock. Only the lock setting lives in secure
         storage.
       </Text>
+      {widgetsEnabled &&
+        !minutes &&
+        data.preferences.amountsVisible !== false && (
+          <PressButton
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!data.preferences.widgetAmounts }}
+            onPress={() =>
+              save((d) => ({
+                ...d,
+                preferences: {
+                  ...d.preferences,
+                  widgetAmounts: !d.preferences.widgetAmounts,
+                },
+              }))
+            }
+            style={{ padding: 16, backgroundColor: c.card, borderRadius: 16 }}
+          >
+            <Text style={{ color: c.text }}>
+              Widget amounts ·{' '}
+              {data.preferences.widgetAmounts ? 'Shown' : 'Hidden'}
+            </Text>
+          </PressButton>
+        )}
       {[null, 1, 5, 15].map((value) => (
         <PressButton
           key={String(value)}
