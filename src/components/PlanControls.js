@@ -32,6 +32,7 @@ export function Label({ c, children, strong = false }) {
   );
 }
 export function Action({
+  accessibilityLabel,
   c,
   children,
   onPress,
@@ -42,6 +43,7 @@ export function Action({
   return (
     <PressButton
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
       style={{
