@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { MotionPressable } from './AnimatedUI';
 import { buildMonthlyRecap, getPreviousMonthKey } from '../utils/monthlyRecap';
-import { getColomboDateKey } from '../utils/planDates';
+import { dayKey } from '../utils/planDates';
 
 function formatMonthLabel(monthKey) {
   const [y, m] = String(monthKey).split('-').map(Number);
@@ -20,7 +20,7 @@ function getNextMonthKey(monthKey) {
 }
 
 export function MonthlyRecap({ data, c, s, text, money, hidden }) {
-  const currentMonth = getColomboDateKey(new Date()).slice(0, 7);
+  const currentMonth = dayKey(Date.now()).slice(0, 7);
   const [monthKey, setMonthKey] = useState(currentMonth);
 
   const recap = useMemo(() => buildMonthlyRecap(data, monthKey), [data, monthKey]);

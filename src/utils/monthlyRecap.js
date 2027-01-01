@@ -1,8 +1,9 @@
-import { getColomboDateKey } from './planDates.js';
+import { dayKey } from './planDates.js';
 
 function getMonthKeyFromDate(dateValue) {
-  const key = getColomboDateKey(dateValue);
-  return key ? key.slice(0, 7) : '';
+  const ts = dateValue instanceof Date ? dateValue.getTime() : Date.parse(dateValue);
+  if (!Number.isFinite(ts)) return '';
+  return dayKey(ts).slice(0, 7);
 }
 
 export function getPreviousMonthKey(monthKey) {
