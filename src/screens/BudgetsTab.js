@@ -8,6 +8,7 @@ import { getMerchantSpending } from '../data/merchants';
 import { getTransportAnalytics } from '../utils/transport';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
+import { MonthlyRecap } from '../components/MonthlyRecap';
 import { groupCategories } from '../utils/categories';
 
 export function BudgetsTab({
@@ -46,12 +47,13 @@ export function BudgetsTab({
   return (
     <>
       <View style={s.wrap}>
-        {['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => {
+        {['Limits', 'Insights', 'Forecast', 'Recap'].map(p => chip(p, page === p, () => {
           if (page === p) return;
           router.dismissTo(p === 'Limits' ? '/budgets' : `/budgets/${p.toLowerCase()}`);
         }))}
         {chip('Categories', false, () => setCategoryManagerVisible(true))}
       </View>
+      {page === 'Recap' && <MonthlyRecap data={data} c={c} s={s} text={text} money={money} hidden={hidden} />}
       {page === 'Insights' &&
         (income + spent === 0 ? (
           <Text style={text}>Add some income and expenses this month to see spending insights.</Text>

@@ -4,6 +4,7 @@ import Budget from '../../Budget';
 const BUDGET_PAGES = {
   insights: 'Insights',
   forecast: 'Forecast',
+  recap: 'Recap',
 };
 
 export default function BudgetPageScreen() {
