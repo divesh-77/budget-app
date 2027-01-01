@@ -23,7 +23,6 @@ export function DashboardTab({
   open,
   bar,
   row,
-  chip,
   entry,
   logFavorite,
   confirmDelete,
@@ -72,10 +71,6 @@ export function DashboardTab({
           </>
         )}
       </Tap>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickActions}>
-        {chip('+ Expense', true, () => open('expense'))}
-        {chip('+ Income', false, () => open('income'))}
-      </ScrollView>
       {(data.favorites || []).length > 0 && (
         <>
           <SectionHeading title="Quick entries" subtitle="Tap to add · hold to remove" text={text} />
@@ -169,7 +164,6 @@ const styles = {
   payday: { gap: 8 },
   metricRow: { flexDirection: 'row', alignItems: 'center', gap: 15, marginTop: 4 },
   divider: { width: 1, height: 34 },
-  quickActions: { flexDirection: 'row', gap: 8 },
   favorites: { flexDirection: 'row', gap: 8 },
   sectionCopy: { gap: 2 },
 };
