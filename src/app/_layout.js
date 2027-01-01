@@ -1,3 +1,4 @@
+import {StatusBar} from 'expo-status-bar';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 import { BudgetDataProvider, useBudgetData } from '../hooks/useBudgetData';
@@ -14,6 +15,7 @@ function AppTabs() {
     <MotionProvider
       animationsEnabled={preferences.animationsEnabled !== false}
       hapticsEnabled={preferences.hapticsEnabled === true}>
+      <StatusBar style={theme.dark?"light":"dark"}/>
       <NativeTabs
         disableTransparentOnScrollEdge
         tintColor={theme.accent}

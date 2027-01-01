@@ -1,3 +1,4 @@
+import {Picker} from '../components/ColorPicker';
 import {Profile} from '../components/Profile';
 import {RateSource} from '../components/RateSource';
 import {useBudgetData} from '../hooks/useBudgetData';
@@ -5,7 +6,7 @@ import {stale} from '../utils/rates';
 import {initialAccounts} from "../utils/accounts";
 import { useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter,useLocalSearchParams } from 'expo-router';
 import { CURRENCIES, ACCENT_COLORS, DEFAULT_PREFERENCES, LANDING_PAGES } from '../constants/preferences';
 import { buildDefaultCategories } from '../storage/budgetStorage';
 import { cancelAllNotifications } from '../services/notifications';
@@ -55,8 +56,15 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
   const {refresh,rateStatus}=useBudgetData();
   const exchangeRates = preferences.exchangeRates || { LKR: 1 };
   const [rateDrafts, setRateDrafts] = useState({});
+  const {paletteId}=useLocalSearchParams();
+  const library=preferences.savedThemes||[];
+  const target=library.find(t=>t.id===paletteId);
+  const [name,rename]=useState(target?.name||'My theme');
+  const [advanced,toggle]=useState(false);
+  const [fieldKey,selectField]=useState('accent');
+  const [recent,remember]=useState(preferences.recentColors||[]);
   const [themeDraft, setThemeDraft] = useState(
-    () => normalizeCustomTheme(preferences.customTheme) || createCustomTheme(preferences.themeId)
+    () => target?.palette || normalizeCustomTheme(preferences.customTheme) || createCustomTheme(preferences.themeId)
   );
   const [themeMode, setThemeMode] = useState(() => data.dark ? 'dark' : 'light');
   const [themeError, setThemeError] = useState('');
@@ -89,7 +97,12 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
       setThemeError('Check the theme colors and try again.');
       return;
     }
+    if(!name.trim())return setThemeError('Enter a name.');
+    const id=target?.id||new Date().toISOString();
+    const record={id,name:name.trim(),palette:customTheme};
     updatePreferences({
+      savedThemes:[record,...library.filter(t=>t.id!==id)],activeId:id,
+      recentColors:[...new Set([customTheme[themeMode][fieldKey],...recent])].slice(0,10),
       themeId: 'custom',
       customTheme,
       accentColor: null,
@@ -126,6 +139,17 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
                 />
               ))}
             </View>
+            {library.map(t=><View key={t.id} style={{backgroundColor:data.card,padding:16,borderRadius:18,gap:14}}>
+              <Pressable onPress={()=>updatePreferences({themeId:'custom',customTheme:t.palette,activeId:t.id,accentColor:null})}>
+                <Text style={[text,{fontWeight:'700'}]}>{preferences.themeId==='custom'&&preferences.activeId===t.id?'✓ ':''}{t.name}</Text>
+                <ThemePreview palette={t.palette[data.dark?'dark':'light']} fallback={data}/>
+              </Pressable>
+              <View style={{flexDirection:'row',gap:14,flexWrap:'wrap'}}>
+                <Pressable onPress={()=>router.push({pathname:'/settings/customTheme',params:{paletteId:t.id}})}><Text style={{color:accent}}>Edit / rename</Text></Pressable>
+                <Pressable onPress={()=>updatePreferences({savedThemes:[...library,{...t,id:new Date().toISOString(),name:t.name+' copy'}]})}><Text style={{color:accent}}>Duplicate</Text></Pressable>
+                <Pressable onPress={()=>confirmDelete(()=>updatePreferences({savedThemes:library.filter(x=>x.id!==t.id),...(preferences.activeId===t.id&&{activeId:null,customTheme:null,themeId:preferences.themeId==='custom'?'ocean':preferences.themeId})}))}><Text style={{color:data.negative}}>Delete</Text></Pressable>
+              </View>
+            </View>)}
             <SettingsGroup title="CUSTOM" c={data}>
               <SettingRow
                 title="Create your own theme"
@@ -164,9 +188,17 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
                 </Pressable>
               ))}
             </View>
+            <TextInput accessibilityLabel="Theme name" value={name} onChangeText={rename} style={{color:data.text,backgroundColor:data.card,padding:14,borderRadius:14}}/>
+            <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+              {['Basic','Advanced'].map((v,i)=><Pressable key={v} onPress={()=>{toggle(!!i);selectField('accent')}}><Text style={{fontWeight:'700',color:advanced===!!i?accent:data.muted}}>{v}</Text></Pressable>)}
+              <Pressable onPress={()=>{setThemeDraft(createCustomTheme());setThemeError('')}}><Text style={{color:accent}}>Reset colors</Text></Pressable>
+            </View>
             <ThemePreview palette={themeDraft[themeMode]} fallback={data} />
+            <Picker key={themeMode+fieldKey} field={fieldKey} c={data} recent={recent} value={themeDraft[themeMode][fieldKey]}
+              change={v=>{setThemeDraft({...themeDraft,[themeMode]:{...themeDraft[themeMode],[fieldKey]:v}});setThemeError('')}}
+              remember={v=>remember(old=>[v,...old.filter(x=>x!==v)].slice(0,10))}/>
             <SettingsGroup title={`${themeMode.toUpperCase()} COLORS`} c={data}>
-              {THEME_COLOR_FIELDS.map(([field, label], index) => {
+              {THEME_COLOR_FIELDS.filter(([k])=>advanced||k==="accent").map(([field, label], index) => {
                 const value = themeDraft[themeMode][field] || '';
                 return (
                   <View
@@ -175,13 +207,15 @@ export function SettingsTab({ page, data: sourceData, c: theme, text, open, conf
                       styles.colorInputRow,
                       index < THEME_COLOR_FIELDS.length - 1 && { borderBottomWidth: 1, borderBottomColor: data.border },
                     ]}>
-                    <View style={[
+                    <Pressable accessibilityLabel={"Pick "+label} onPress={()=>selectField(field)} style={[
                       styles.colorSwatch,
                       { backgroundColor: isHexColor(value) ? value : data.soft },
                     ]} />
                     <Text style={[styles.rowTitle, { color: data.text }]}>{label}</Text>
                     <TextInput
                       accessibilityLabel={`${themeMode} ${label} hex color`}
+                      onFocus={()=>selectField(field)}
+                      onEndEditing={()=>{if(isHexColor(value))remember(value)}}
                       autoCapitalize="characters"
                       autoCorrect={false}
                       maxLength={7}

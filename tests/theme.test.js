@@ -1,3 +1,4 @@
+import {rgb,hsv} from '../src/utils/color.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { THEME_PRESETS } from '../src/theme/theme.js';
@@ -10,7 +11,7 @@ import {
 } from '../src/utils/theme.js';
 
 test('all built-in palettes meet the theme contrast requirements', () => {
-  assert.equal(THEME_PRESETS.length, 12);
+  assert.equal(THEME_PRESETS.length, 13);
   for (const theme of THEME_PRESETS) {
     assert.equal(validateThemePalette(theme.light).valid, true, `${theme.name} light`);
     assert.equal(validateThemePalette(theme.dark).valid, true, `${theme.name} dark`);
@@ -68,3 +69,12 @@ test('theme resolution follows system appearance and the selected custom palette
   assert.equal(resolved.bg, customTheme.dark.bg);
   assert.equal(resolved.accent, customTheme.dark.accent);
 });
+
+test('multiple named palettes and recent colors survive reload',()=>{
+ const savedThemes=['rose','ocean'].map(name=>({id:name,name,palette:createCustomTheme(name)}));
+ const p=migratePreferences(JSON.parse(JSON.stringify({savedThemes,recentColors:['#123456']})));
+ assert.deepEqual(p.savedThemes,savedThemes);
+ assert.equal(p.recentColors[0],'#123456');
+ assert.equal(resolveTheme({themeId:'amoled'},'dark').bg,'#000000');
+});
+test('picker round trip',()=>{for(const v of ['#00FF00','#0044AA','#000000','#FF0022'])assert.equal(rgb(hsv(v)),v)});

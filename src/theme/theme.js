@@ -71,6 +71,9 @@ export const THEME_PRESETS = [
   defineTheme('midnight', 'Midnight',
     { bg: '#F1F3F9', card: '#FFFFFF', soft: '#E4E8F2', border: '#D4DBE9', accent: '#3F508F' },
     { bg: '#161A2A', card: '#22283C', soft: '#303750', border: '#414A66', accent: '#A6B8FF' }),
+  defineTheme('amoled','AMOLED',
+    { bg:'#FAFAFA',card:'#FFFFFF',soft:'#EEEEEE',border:'#CCCCCC',accent:'#374596' },
+    { bg:'#000000',card:'#101010',soft:'#202020',border:'#363636',accent:'#A8BBFF' }),
 ];
 
 export const THEMES = {
