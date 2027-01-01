@@ -20,7 +20,7 @@ function getNextMonthKey(monthKey) {
 }
 
 export function MonthlyRecap({ data, c, s, text, money, hidden }) {
-  const currentMonth = dayKey(Date.now()).slice(0, 7);
+  const [currentMonth] = useState(() => dayKey(Date.now()).slice(0, 7));
   const [monthKey, setMonthKey] = useState(currentMonth);
 
   const recap = useMemo(() => buildMonthlyRecap(data, monthKey), [data, monthKey]);

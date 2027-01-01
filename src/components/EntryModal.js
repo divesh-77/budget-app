@@ -221,7 +221,7 @@ export function EntryModal({
                     placeholder="Note (optional)"
                     placeholderTextColor={c.muted}
                   />
-                  {setReceipt && <ReceiptPicker receipt={receipt} onChange={change(setReceipt)} c={c} disabled={saving} />}
+                  {setReceipt && <ReceiptPicker receipt={receipt} onChange={change(setReceipt)} c={c} />}
                   <DateTimeRows label="Date and time" value={entryDate} onChange={change(setEntryDate)} c={c} dark={dark} />
                   {selectChip(fav ? '★ Will save as favorite' : '☆ Save as favorite', fav, () => setFav(!fav))}
                 </>

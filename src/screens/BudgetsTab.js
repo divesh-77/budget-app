@@ -53,7 +53,7 @@ export function BudgetsTab({
         }))}
         {chip('Categories', false, () => setCategoryManagerVisible(true))}
       </View>
-      {page === 'Recap' && <MonthlyRecap data={data} c={c} s={s} text={text} money={money} hidden={hidden} />}
+      {page === 'Recap' && <MonthlyRecap data={data} c={c} s={s} text={text} money={money} hidden={false} />}
       {page === 'Insights' &&
         (income + spent === 0 ? (
           <Text style={text}>Add some income and expenses this month to see spending insights.</Text>
