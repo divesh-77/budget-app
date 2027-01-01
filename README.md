@@ -1,56 +1,37 @@
-# Welcome to your Expo app 👋
+# Budget App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A local-first personal finance app built with React Native, Expo, and Expo Router. It supports budgets, transaction history, categories, merchants, recurring bills, subscriptions, BNPL plans, and configurable currency preferences, with LKR as the default.
 
-## Get started
+## Development
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
+npx @expo/agent-cli dev --ios
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Use `npx @expo/agent-cli dev --android` or `--web` for those platforms. Expo Go is currently compatible with the installed SDK and dependencies.
 
-### Other setup steps
+Run the project checks before opening a change:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```sh
+npx @expo/agent-cli lint
+npx @expo/agent-cli typecheck
+node --test tests
+```
 
-## Learn more
+## Data and permissions
 
-To learn more about developing your project with Expo, look at the following resources:
+Financial records and preferences are stored on-device in AsyncStorage; profile pictures are saved in the app's document directory. The app does not currently provide account-based cloud sync. Local bill reminders request notification permission when enabled. Profile photo selection and camera capture request access only when the user chooses those actions; the Expo image-picker plugin supplies the corresponding permission descriptions.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+AsyncStorage is not an app-level encrypted vault. Users should protect their device and consider platform backup behavior when handling financial information.
 
-## Join the community
+## Release preparation
 
-Join our community of developers creating universal apps.
+EAS build profiles are defined in [`eas.json`](./eas.json):
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```sh
+npx eas-cli@latest build --profile preview --platform all
+npx eas-cli@latest build --profile production --platform all
+```
+
+Before building or submitting, choose and configure the final iOS bundle identifier and Android application ID in `app.json`, then link this app to the intended Expo project with EAS CLI. Neither identifier nor an EAS project ID is currently configured, so builds cannot be started yet. Store release also requires the owner's signing credentials, store accounts, final branded assets, and applicable privacy disclosures. No signed binary or store submission is included in this repository.
