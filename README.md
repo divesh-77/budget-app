@@ -10,7 +10,13 @@ The combined balance includes active accounts marked for inclusion. A transactio
 
 Existing records without an account appear in **Legacy · Unassigned**. Reassign a record with **History → transaction → Edit transaction**. Migration is additive under the existing AsyncStorage key and version. The next serialized save persists the new fields.
 
-Use Home to scrub income and expenses by day or month. Tap the legend to focus a series. The Add control yields to deletion feedback for five seconds. Personal budgets, category limits and goals remain available without an allocation target or score.
+Use Home to scrub income and expenses by day or month. Switch between Income and Expenses above the line. Open the account selector to search active wallets or return to All accounts. The period and account stay selected when you switch series. The Add control yields to deletion feedback for five seconds. Personal budgets, category limits and goals remain available without an allocation target or score.
+
+## Customize Home
+
+In **Settings → Personalization → Customize Home Screen**, use the switches to hide sections. Hold a handle and drag, or use the up and down arrows. Preview Home Layout shows the draft. Save Layout applies it. Reset to Default changes the draft until you save. Layout preferences are stored separately from the financial ledger.
+
+The greeting and avatar stay visible. Tap the avatar for a read-only preview. The optional quote changes at midnight in Sri Lanka and uses 102 offline entries. For the original surfaces choose **Settings → Theme → Classic**. Existing theme selections are preserved.
 
 ## Currency, profile and appearance
 
@@ -18,7 +24,7 @@ Use Home to scrub income and expenses by day or month. Tap the legend to focus a
 
 LKR remains the ledger currency. Account currencies are display denominations. Transfers and adjustments use LKR. New foreign entries retain their original amount, currency and rate. A refreshed quote can change a displayed equivalent while the recorded LKR value stays fixed.
 
-Edit your photo and personal details from the Settings header. Themes include the original twelve presets, AMOLED with a black dark variant, and named custom palettes. Basic mode edits the accent. Advanced mode adds surface, text and financial colors. Tap a swatch to use the graphical controls or enter a HEX value.
+Edit your photo and personal details from the Settings header. Themes include the original twelve presets, Classic, AMOLED with a black dark variant, and named custom palettes. Basic mode edits the accent. Advanced mode adds surface, text and financial colors. Tap a swatch to use the graphical controls or enter a HEX value.
 
 ## Development
 
@@ -66,12 +72,19 @@ Before building or submitting, choose and configure the final iOS bundle identif
 | `design/profile-settings` | `a44f46a` |
 | `feature/interactive-dashboard` | `91af431` |
 | `refine/theme-customization` | `9c10abc` |
-| [integration/premium-experience](https://github.com/divesh-77/budget-app/commits/integration/premium-experience) | Integration tip |
+| Premium base | `46206a4` |
+| `design/restore-classic-ui` | `fddf3e7` |
+| `refine/home-profile-and-greeting` | `f45d6f3` |
+| `fix/floating-button-position` | `bef8ef3` |
+| `feature/separate-line-charts` | `4c2e5d7` |
+| `refine/account-selectors` | `e8f5372` |
+| `feature/customizable-home` | `b6a1c92` |
+| [integration/final-dashboard](https://github.com/divesh-77/budget-app/commits/integration/final-dashboard) | Integration tip |
 
 ## Verification and release notes
 
-- 46 Node tests passed. Expo Agent CLI lint and typecheck passed. The project is primarily JavaScript. The TypeScript check covers the configured inputs, including generated route declarations.
-- Expo SDK 58 reports Expo Go compatibility. Production exports generated iOS and Android Hermes bundles and 13 static web routes. No new runtime dependencies were added.
+- 53 Node tests passed. Expo Agent CLI lint and typecheck passed. The project is primarily JavaScript. The TypeScript check covers the configured inputs, including generated route declarations.
+- Expo SDK 58 reports Expo Go compatibility. Production exports generated iOS and Android Hermes bundles and static web routes. The line chart uses the SDK-compatible react-native-svg package included with Expo Go.
 - A 390 × 844 Chromium check exercised chart periods, account creation, account details, transfers, Settings, profile navigation and named theme creation and duplication. A test wallet opened at LKR 350, sent LKR 120 to FriMi and paid LKR 2. Its balance became LKR 228 and its expense chart showed only the LKR 2 fee.
 - Before release, test on iOS and Android with a safe-area inset and a small screen. Verify both sheet backdrops, full-screen edges, back gestures, chart scrubbing, keyboard avoidance, haptics, Reduce Motion, camera access, photo persistence, Undo timing and foreground refresh after going offline. No native device or simulator was available.
 - Standalone signing, application identifiers and EAS project linking remain with the owner. No IPA or APK was built.

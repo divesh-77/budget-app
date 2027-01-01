@@ -302,8 +302,15 @@ function Metric({ label, value, color, text }) {
 
 function SectionHeading({ title, subtitle, action, onPress, text, accent }) {
   return (
-    <View style={s.between}>
-      <View style={styles.sectionCopy}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+        flexWrap: 'wrap',
+      }}
+    >
+      <View style={{ flexShrink: 1 }}>
         <Text style={[text, { fontSize: 16, fontWeight: '700' }]}>{title}</Text>
         {subtitle && <Text style={[text, styles.secondary]}>{subtitle}</Text>}
       </View>
@@ -321,7 +328,7 @@ const styles = {
   secondary: { fontSize: 13, opacity: 0.68 },
   label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7, opacity: 0.65 },
   hero: { gap: 7 },
-  payday: { gap: 8 },
+
   metricRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,5 +337,4 @@ const styles = {
   },
   divider: { width: 1, height: 34 },
   favorites: { flexDirection: 'row', gap: 8 },
-  sectionCopy: { gap: 2 },
 };

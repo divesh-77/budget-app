@@ -1,4 +1,17 @@
-# Premium experience integration
+# Classic Home refinement
+
+The final dashboard branch retains the premium ledger and financial workflows. The visual reference was production-ready commit `4f64884`. Classic uses the original surfaces and stronger contrast for financial text. Explicit theme choices are preserved. The profile preview is read-only. The greeting and 102 offline quotes follow Colombo time.
+
+A single SVG chart switches between income and expenses. The reusable account selector expands in place. Home preferences use a versioned order and hidden list. Hiding a section leaves its financial data untouched. See the [branch table](README.md#branch-stack).
+
+## Checks
+
+- 53 tests passed, including theme migration, clock rollover, chart selection, account choices, layout persistence and the existing ledger regressions.
+- Expo lint and typecheck passed. TypeScript covers the configured inputs and generated route declarations. Expo exported iOS and Android Hermes bundles and 17 static web routes.
+- Chromium at 390 × 844 verified light and dark Classic, chart filtering and scrubbing, the profile preview, Settings editing, income and expense account changes, layout preview, arrow and long-press reordering, reset and reload. Tests used synthetic records.
+- Native positioning is unverified. Test the shared Add and Undo offset with iOS safe areas and Android gesture and three-button navigation. Also check native gestures, haptics and Reduce Motion. No mobile device or simulator was available.
+
+## Earlier premium integration
 
 The integration branch extends the theme engine and retains the shared data provider, serialized saves, native tab stacks and Expo sheets. All seven changes are stacked in the order below. Master is unchanged.
 
@@ -12,7 +25,7 @@ The integration branch extends the theme engine and retains the shared data prov
 | `design/profile-settings` | `a44f46a` |
 | `feature/interactive-dashboard` | `91af431` |
 | `refine/theme-customization` | `9c10abc` |
-| [integration/premium-experience](https://github.com/divesh-77/budget-app/commits/integration/premium-experience) | Integration tip |
+| Premium base | `46206a4` |
 
 The GitHub connector assigned new commit IDs. The first published commit shares its subject with the following refactor. Its tree contains the floating button and Undo changes. Each published tree was compared against its local checkpoint.
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -27,6 +27,8 @@ function Editor({ initial }) {
   const [dragging, drag] = useState(null);
   const [busy, saving] = useState(false);
   const start = useRef(null);
+  const hold = useRef(null);
+  useEffect(() => () => clearTimeout(hold.current), []);
   const reduced = useReduceMotion();
   const action = (title, fn, accessibilityLabel = title, disabled = false) => (
     <MotionPressable
@@ -68,6 +70,7 @@ function Editor({ initial }) {
     }
   }
   function finish() {
+    clearTimeout(hold.current);
     start.current = null;
     drag(null);
   }
@@ -128,17 +131,22 @@ function Editor({ initial }) {
               onStartShouldSetResponder={() => true}
               onResponderGrant={(e) => {
                 start.current = {
-                  time: e.nativeEvent.timestamp,
+                  active: false,
                   y: e.nativeEvent.pageY,
                   index: i,
                 };
+                clearTimeout(hold.current);
+                hold.current = setTimeout(() => {
+                  if (start.current) {
+                    start.current.active = true;
+                    drag(id);
+                  }
+                }, 320);
               }}
-              onResponderTerminationRequest={() => dragging !== id}
+              onResponderTerminationRequest={() => !start.current?.active}
               onResponderMove={(e) => {
                 const origin = start.current;
-                if (!origin || e.nativeEvent.timestamp - origin.time < 300)
-                  return;
-                drag(id);
+                if (!origin?.active) return;
                 const to = Math.min(
                   layout.order.length - 1,
                   Math.max(
