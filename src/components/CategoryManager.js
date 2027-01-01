@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CURRENCY } from '../constants/budget';
 import { categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
+import { fromBaseCurrency, toBaseCurrency } from '../utils/financial';
 import { MotionPressable, Slide } from './AnimatedUI';
 
 const ICONS = ['🍲', '🛺', '🧾', '🛒', '🎲', '🗂️', '🏷️', '☕', '🏠', '✈️', '❤️', '🎓'];
@@ -24,6 +26,8 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   };
 
   const categories = data.categories || {};
+  const preferences = data.preferences || {};
+  const currency = preferences.defaultCurrency || CURRENCY.code;
   const openNew = () => {
     setEditing('');
     setName('');
@@ -38,7 +42,12 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
     setName(key);
     setIcon(value.icon || '🏷️');
     setColor(value.color || COLORS[0]);
-    setBudget(value.budget ? String(value.budget) : '');
+    const displayedBudget = fromBaseCurrency(
+      value.budget || 0,
+      currency,
+      preferences.exchangeRates
+    );
+    setBudget(value.budget ? String(Math.round(displayedBudget * 100) / 100) : '');
     setSubcategories(value.subcategories || []);
     setReassignTo('');
   };
@@ -50,11 +59,22 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
     const amount = Number(budget || 0);
     if (!Number.isFinite(amount) || amount < 0)
       return Alert.alert('Invalid budget', 'Enter zero or a positive category budget.');
+    let baseAmount = 0;
+    if (amount > 0) {
+      try {
+        baseAmount = toBaseCurrency(amount, preferences);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        return Alert.alert('Exchange rate required', error.message);
+      }
+    }
+    if (!Number.isFinite(baseAmount))
+      return Alert.alert('Invalid budget', 'Enter a budget within the supported amount range.');
     const next = { ...categories };
     if (editing && editing !== cleanName) {
       delete next[editing];
     }
-    next[cleanName] = { name: cleanName, icon, color, budget: amount, subcategories };
+    next[cleanName] = { name: cleanName, icon, color, budget: baseAmount, subcategories };
     onSave({ categories: next, renamedCategory: editing && editing !== cleanName ? { from: editing, to: cleanName } : null });
     setEditing(cleanName);
   };
@@ -150,7 +170,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {COLORS.map(value => <MotionPressable key={value} onPress={() => setColor(value)} style={{ backgroundColor: value, width: 36, height: 36, borderRadius: 18, borderWidth: color === value ? 3 : 0, borderColor: c.text }} />)}
               </View>
-              <TextInput value={budget} onChangeText={setBudget} keyboardType="decimal-pad" placeholder="Monthly category budget (optional)" placeholderTextColor={c.muted} style={{ color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14, fontSize: 17 }} />
+              <TextInput value={budget} onChangeText={setBudget} keyboardType="decimal-pad" placeholder={`Monthly category budget in ${currency} (optional)`} placeholderTextColor={c.muted} style={{ color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14, fontSize: 17 }} />
               <Text style={{ color: c.text, fontWeight: '700' }}>Subcategories</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TextInput value={subcategory} onChangeText={setSubcategory} placeholder="Add subcategory" placeholderTextColor={c.muted} style={{ flex: 1, color: c.text, backgroundColor: c.soft, borderRadius: 12, padding: 14 }} />
