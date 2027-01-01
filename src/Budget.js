@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, Text, useColorScheme, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATEGORIES as DEFAULT_CATS, CATEGORY_ICONS as DEFAULT_ICONS, NEED_CATEGORY_NAMES as NEEDS } from './constants/budget';
 import { COLORS, THEMES } from './theme/theme';
-import { formatMoney, parseAmount, sumAmounts as sum } from './utils/financial';
+import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
 import { useBudgetData } from './hooks/useBudgetData';
@@ -25,10 +26,11 @@ import { SettingsTab } from './screens/SettingsTab';
 
 const GREEN = COLORS.green;
 const RED = COLORS.red;
-const BLUE = COLORS.blue;
 
 export default function Budget({ tab }) {
   const { data, save, persist, setTheme } = useBudgetData();
+  const systemColorScheme = useColorScheme();
+  const landingPageApplied = useRef(false);
   const [form, setForm] = useState(null);
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
@@ -53,19 +55,31 @@ export default function Budget({ tab }) {
   const [categoryManagerVisible, setCategoryManagerVisible] = useState(false);
   const [subcategory, setSubcategory] = useState('');
 
+  const appearance = data?.preferences?.appearance || (data ? (data.dark ? 'dark' : 'light') : 'system');
+  const dark = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
+
   useEffect(() => {
-    if (data) setTheme(data.dark);
-  }, [data, setTheme]);
+    setTheme(appearance);
+  }, [appearance, setTheme]);
+
+  useEffect(() => {
+    if (!data || tab !== 'Home' || landingPageApplied.current) return;
+    landingPageApplied.current = true;
+    const routes = { History: '/history', Budgets: '/budgets', Goals: '/goals' };
+    if (routes[data.preferences?.landingPage]) router.replace(routes[data.preferences.landingPage]);
+  }, [data, tab]);
 
   if (!data) return null;
 
+  const preferences = data.preferences || {};
+  const BLUE = preferences.accentColor || COLORS.blue;
   const CATS = data.categories || DEFAULT_CATS;
   const ICONS = Object.fromEntries(Object.entries(CATS).map(([k, value]) =>
     [k, value.icon || DEFAULT_ICONS[k] || '🏷️']
   ));
   ICONS.Income = DEFAULT_ICONS.Income;
-  const c = data.dark ? THEMES.dark : THEMES.light;
-  const money = n => formatMoney(n);
+  const c = { ...(dark ? THEMES.dark : THEMES.light), dark };
+  const money = n => preferences.amountsVisible === false ? '••••' : formatMoney(n, preferences);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
   const hour = new Date().getHours();
   const greeting = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (profileName ? `, ${profileName.split(/\s+/)[0]}` : '');
@@ -88,7 +102,11 @@ export default function Budget({ tab }) {
   const openTransaction = transaction => setSelectedTransaction(transaction);
   const editTransaction = transaction => {
     setSelectedTransaction(null);
-    setAmount(String(transaction.amount));
+    setAmount(String(Math.round(fromBaseCurrency(
+      transaction.amount,
+      data.preferences?.defaultCurrency,
+      data.preferences?.exchangeRates
+    ) * 100) / 100));
     setCat(
       transaction.type === 'income' || !CATS[transaction.category]
         ? getDefaultExpenseCategory(CATS)
@@ -124,8 +142,16 @@ export default function Budget({ tab }) {
   const saveCategories = change => save(applyCategoryChange(data, change));
 
   const submit = async () => {
-    const value = parseAmount(amount);
-    if (form.kind !== 'rule' && !(value > 0)) return Alert.alert('Enter an amount above 0');
+    const enteredAmount = parseAmount(amount);
+    if (form.kind !== 'rule' && !(enteredAmount > 0)) return Alert.alert('Enter an amount above 0');
+    let value = enteredAmount;
+    if (form.kind !== 'rule' && form.kind !== 'payday') {
+      try {
+        value = toBaseCurrency(enteredAmount, preferences);
+      } catch (error) {
+        return Alert.alert('Currency rate required', error.message);
+      }
+    }
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
@@ -168,8 +194,9 @@ export default function Budget({ tab }) {
       const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
       const category = kind === 'income' ? 'Income' : match ? match.category : cat;
       const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString() };
-      const part = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
-      if (splitCat && kind === 'expense' && !(part > 0 && part < value)) return Alert.alert('The split amount must be above 0 and less than the total');
+      const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
+      if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
+      const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
       const added = [{ ...base, id, category, amount: value - part }];
       if (part) added.push({ ...base, id: id + 's', category: splitCat, amount: part });
       const favorites = data.favorites || [];
@@ -189,7 +216,7 @@ export default function Budget({ tab }) {
   const rule = [['Needs (50%)', needs, 0.5], ['Wants (30%)', spent - needs, 0.3], ['Savings (20%)', Math.max(0, income - spent), 0.2]];
 
   const entry = i => (
-    <Tap key={i.id} style={[card, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
+    <Tap key={i.id} style={[transactionCard, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
       <Text style={text}>{ICONS[i.category]}  {i.category}{'\n'}{new Date(i.date).toLocaleDateString()}</Text>
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
     </Tap>
@@ -247,20 +274,32 @@ export default function Budget({ tab }) {
     lastSpent > 0 && `Spending so far is ${Math.round((spent / lastSpent) * 100)}% of last month's total.`,
     debtLeft > 0 && `You still owe ${money(debtLeft)}.`,
   ].filter(Boolean);
-  const whatIf = net + (avgOut * Math.min(num(cut), 100)) / 100 + num(extra);
+  const whatIf = net + (avgOut * Math.min(num(cut), 100)) / 100 + toBaseCurrency(num(extra), preferences);
 
   const bar = (part, color) => <ProgressBar progress={part} color={color} backgroundColor={c.soft} />;
   const row = (left, right, color) => <SummaryRow left={left} right={right} color={color} textStyle={text} />;
   const chip = (label, on, press) => <SelectionChip key={label} label={label} selected={on} onPress={press} selectedColor={BLUE} inactiveColor={c.soft} textStyle={text} />;
   const updateHistoryFilter = (key, value) => setHistoryFilters(current => ({ ...current, [key]: value }));
-  const filteredTransactions = filterAndSortTransactions(data.items, historyFilters);
+  const baseHistoryFilters = {
+    ...historyFilters,
+    minAmount: historyFilters.minAmount === '' ? '' : String(toBaseCurrency(Number(historyFilters.minAmount), preferences)),
+    maxAmount: historyFilters.maxAmount === '' ? '' : String(toBaseCurrency(Number(historyFilters.maxAmount), preferences)),
+  };
+  const filteredTransactions = filterAndSortTransactions(data.items, baseHistoryFilters);
+  const transactionCard = [
+    s.card,
+    { backgroundColor: c.card },
+    preferences.transactionLayout === 'compact' && { padding: 12, borderRadius: 16, gap: 6 },
+  ];
 
   return (
-    <MotionProvider>
+    <MotionProvider
+      animationsEnabled={preferences.animationsEnabled !== false}
+      hapticsEnabled={preferences.hapticsEnabled === true}>
       <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
         <View style={[s.between, s.pad]}>
           <Text style={[s.title, { color: c.text }]}>{tab}</Text>
-          {tab === 'Home' && <Profile data={data} c={c} onSave={persist} />}
+          {tab === 'Home' && <Profile data={{ ...data, dark }} c={c} onSave={persist} />}
         </View>
         <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
           <Slide key={tab}>
@@ -268,7 +307,7 @@ export default function Budget({ tab }) {
             {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
             {tab === 'Goals' && <GoalsTab data={data} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
-            {tab === 'Settings' && <SettingsTab data={data} text={text} card={card} chip={chip} row={row} open={open} confirmDelete={confirmDelete} save={save} />}
+            {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
           </Slide>
         </ScrollView>
         {deletedTransaction && (
@@ -280,7 +319,7 @@ export default function Budget({ tab }) {
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />
         <TransactionDetails transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
         {(tab === 'Home' || tab === 'History') && <View style={s.fab}>{chip('+ Add', true, () => open('expense'))}</View>}
-        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={data.dark} cats={CATS} cat={cat} setCat={setCat} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} />
+        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={setCat} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} />
       </SafeAreaView>
     </MotionProvider>
   );

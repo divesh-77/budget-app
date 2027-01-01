@@ -1,30 +1,39 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-const MotionContext = createContext(false);
+const MotionContext = createContext({ reduceMotion: false, hapticsEnabled: false });
 
-export function MotionProvider({ children }) {
-  const [reduceMotion, setReduceMotion] = useState(false);
+export function MotionProvider({ children, animationsEnabled = true, hapticsEnabled = false }) {
+  const [systemReduceMotion, setSystemReduceMotion] = useState(false);
 
   useEffect(() => {
     let active = true;
     AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
-      if (active) setReduceMotion(enabled);
+      if (active) setSystemReduceMotion(enabled);
     });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystemReduceMotion);
     return () => {
       active = false;
       subscription.remove();
     };
   }, []);
 
+  const preferences = {
+    reduceMotion: systemReduceMotion || !animationsEnabled,
+    hapticsEnabled,
+  };
+
   return (
-    <MotionContext.Provider value={reduceMotion}>
+    <MotionContext.Provider value={preferences}>
       {children}
     </MotionContext.Provider>
   );
 }
 
 export function useReduceMotion() {
-  return useContext(MotionContext);
+  return useContext(MotionContext).reduceMotion;
+}
+
+export function useHapticsEnabled() {
+  return useContext(MotionContext).hapticsEnabled;
 }

@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BUDGET_STORAGE_KEY, CATEGORY_PRESETS, STORAGE_VERSION } from '../constants/budget';
+import { DEFAULT_PREFERENCES } from '../constants/preferences';
+import { migratePreferences } from '../utils/preferences';
 
 export function buildDefaultCategories() {
   return Object.fromEntries(
@@ -22,6 +24,7 @@ export const defaultBudgetData = {
   items: [],
   goals: [],
   dark: false,
+  preferences: DEFAULT_PREFERENCES,
   profile: null,
   categories: buildDefaultCategories(),
   bnplPlans: [],
@@ -33,6 +36,7 @@ export const defaultBudgetData = {
 
 export function migrateBudgetData(raw) {
   const data = raw ? { ...defaultBudgetData, ...raw } : { ...defaultBudgetData };
+  data.preferences = migratePreferences(raw?.preferences, raw?.dark, Boolean(raw));
   if (data.profile) data.profile = { ...data.profile, currency: 'LKR' };
   const defaults = buildDefaultCategories();
   const existing = data.categories || {};

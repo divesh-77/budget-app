@@ -22,6 +22,7 @@ export function EntryModal({
   c,
   text,
   dark,
+  currencyCode = 'LKR',
   cats,
   cat,
   setCat,
@@ -105,7 +106,7 @@ export function EntryModal({
               value={amount}
               onChangeText={setAmount}
               keyboardType="decimal-pad"
-              placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : 'Amount'}
+              placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : `Amount (${currencyCode})`}
               placeholderTextColor="#888"
             />
           )}

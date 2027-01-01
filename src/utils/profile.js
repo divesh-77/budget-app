@@ -1,4 +1,5 @@
 import { CURRENCY } from '../constants/budget';
+import { fromBaseCurrency, toBaseCurrency } from './financial';
 
 export function buildProfileChange(draft, data) {
   const age = draft.age.trim();
@@ -7,6 +8,7 @@ export function buildProfileChange(draft, data) {
   const income = draft.income.trim();
   const savings = draft.savings.trim();
   const salaryDate = draft.salaryDate.trim();
+  const preferences = data.preferences || {};
 
   if (age && (!/^\d+$/.test(age) || +age < 1 || +age > 120))
     throw new Error('Enter an age from 1 to 120 or leave it blank.');
@@ -29,13 +31,18 @@ export function buildProfileChange(draft, data) {
       color: draft.color,
       pictureUri: draft.pictureUri || null,
       occupation: draft.occupation.trim(),
-      income: income ? Number(income) : null,
-      savings: savings ? Number(savings) : null,
+      income: income ? toBaseCurrency(Number(income), preferences) : null,
+      savings: savings ? toBaseCurrency(Number(savings), preferences) : null,
       salaryDate: salaryDate ? Number(salaryDate) : null,
       currency: CURRENCY.code,
     },
   };
-  if (budget !== String(data.budget || '')) change.budget = Number(budget);
+  const currentBudget = Math.round(
+    fromBaseCurrency(data.budget || 0, preferences.defaultCurrency, preferences.exchangeRates) * 100
+  ) / 100;
+  if (Number(budget || 0) !== currentBudget) {
+    change.budget = toBaseCurrency(Number(budget || 0), preferences);
+  }
   if (payday !== String(data.payday || '')) change.payday = Number(payday);
   return change;
 }

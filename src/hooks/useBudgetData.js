@@ -45,7 +45,7 @@ export function useBudgetData() {
   }, [enqueueWrite]);
 
   const setTheme = useCallback(
-    dark => Appearance.setColorScheme(dark ? 'dark' : 'light'),
+    appearance => Appearance.setColorScheme(appearance === 'system' ? 'auto' : appearance),
     []
   );
 

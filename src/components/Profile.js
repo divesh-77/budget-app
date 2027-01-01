@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import { AVATAR_COLORS, CURRENCY } from '../constants/budget';
+import { CURRENCIES } from '../constants/preferences';
 import { buildProfileChange } from '../utils/profile';
+import { fromBaseCurrency } from '../utils/financial';
 import { COLORS } from '../theme/theme';
 import { MotionPressable } from './AnimatedUI';
 
@@ -15,6 +17,8 @@ export function Profile({ data, c, onSave }) {
     name: '', username: '', age: '', occupation: '', income: null, savings: null,
     salaryDate: null, currency: CURRENCY.code, color: 'Indigo', pictureUri: null, ...data.profile,
   };
+  const preferences = data.preferences || {};
+  const currency = CURRENCIES.find(item => item.code === preferences.defaultCurrency) || CURRENCIES[0];
   const accent = data.dark ? '#72B9FF' : '#0066C9';
   const close = () => { if (!busy) setDraft(null); };
   const update = (key, value) => setDraft(old => ({ ...old, [key]: value }));
@@ -120,10 +124,10 @@ export function Profile({ data, c, onSave }) {
         accessibilityLabel="Edit profile"
         onPress={() => setDraft({
           ...current,
-          budget: String(data.budget || ''),
+          budget: String(Math.round(fromBaseCurrency(data.budget || 0, currency.code, preferences.exchangeRates) * 100) / 100 || ''),
           payday: String(data.payday || ''),
-          income: current.income == null ? '' : String(current.income),
-          savings: current.savings == null ? '' : String(current.savings),
+          income: current.income == null ? '' : String(Math.round(fromBaseCurrency(current.income, currency.code, preferences.exchangeRates) * 100) / 100),
+          savings: current.savings == null ? '' : String(Math.round(fromBaseCurrency(current.savings, currency.code, preferences.exchangeRates) * 100) / 100),
           salaryDate: current.salaryDate == null ? '' : String(current.salaryDate),
         })}>
         {avatar(current, 44)}
@@ -192,7 +196,7 @@ export function Profile({ data, c, onSave }) {
               </View>
               <View style={[profileStyles.card, { backgroundColor: c.card }]}>
                 <Text style={{ color: c.text, fontSize: 15, fontWeight: '700' }}>Currency</Text>
-                <Text style={{ color: c.text, fontSize: 17 }}>Rs. — Sri Lankan Rupee</Text>
+                <Text style={{ color: c.text, fontSize: 17 }}>{currency.symbol} — {currency.name}</Text>
               </View>
               <Text style={{ color: c.text, opacity: 0.75, lineHeight: 20 }}>
                 Budget and payday update Home. Income estimates do not create transactions. Clear a field to remove it.

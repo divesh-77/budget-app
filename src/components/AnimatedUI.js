@@ -1,15 +1,31 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
-import { useReduceMotion } from './MotionPreferences';
+import * as Haptics from 'expo-haptics';
+import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
+
+function useFeedback() {
+  const hapticsEnabled = useHapticsEnabled();
+  return () => {
+    if (hapticsEnabled) {
+      Haptics.selectionAsync().catch(error => {
+        console.warn('Haptic feedback is unavailable', error);
+      });
+    }
+  };
+}
 
 export function Tap({ onPress, onLongPress, style, children }) {
   const [scale] = useState(() => new Animated.Value(1));
   const reduceMotion = useReduceMotion();
+  const feedback = useFeedback();
   const animate = value =>
     !reduceMotion && Animated.spring(scale, { toValue: value, useNativeDriver: true }).start();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={event => {
+        feedback();
+        onPress?.(event);
+      }}
       onLongPress={onLongPress}
       onPressIn={() => animate(0.95)}
       onPressOut={() => animate(1)}>
@@ -54,6 +70,7 @@ export function Slide({ children }) {
 export function MotionPressable({ children, style, onPress, onLongPress, disabled, ...props }) {
   const [scale] = useState(() => new Animated.Value(1));
   const reduceMotion = useReduceMotion();
+  const feedback = useFeedback();
   const animate = value => {
     if (!reduceMotion && !disabled) {
       Animated.spring(scale, { toValue: value, useNativeDriver: true }).start();
@@ -63,7 +80,10 @@ export function MotionPressable({ children, style, onPress, onLongPress, disable
     <Pressable
       {...props}
       disabled={disabled}
-      onPress={onPress}
+      onPress={event => {
+        feedback();
+        onPress?.(event);
+      }}
       onLongPress={onLongPress}
       onPressIn={() => animate(0.97)}
       onPressOut={() => animate(1)}>
