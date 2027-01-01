@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MotionPressable, Slide } from './AnimatedUI';
 
-export function TransactionDetails({ transaction, c, money, onClose, onEdit, onDuplicate, onDelete }) {
+export function TransactionDetails({ accountName,hidden,transaction, c, money, onClose, onEdit, onDuplicate, onDelete }) {
   if (!transaction) return null;
   const date = new Date(transaction.date);
 
@@ -24,6 +24,9 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
             <Text style={{ color: transaction.type === 'income' ? c.positive : c.negative, fontSize: 30, fontWeight: '800' }}>
               {transaction.type === 'income' ? '+' : '-'} {money(transaction.amount)}
             </Text>
+            <DetailRow label="Account" value={accountName} c={c}/>
+            {!hidden && transaction.conversion && transaction.conversion.originalCurrency!=='LKR' &&
+              <DetailRow label="Recorded at" value={transaction.conversion.originalCurrency+' '+Number(transaction.conversion.originalAmount.toFixed(4))+' × '+transaction.conversion.conversionRate+' LKR'} c={c}/>}
             <DetailRow label="Type" value={transaction.type === 'income' ? 'Income' : 'Expense'} c={c} />
             <DetailRow label="Category" value={transaction.category} c={c} />
             {transaction.merchant && <DetailRow label="Merchant" value={transaction.merchant} c={c} />}

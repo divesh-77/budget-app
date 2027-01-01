@@ -10,10 +10,9 @@ import { resolveTheme } from './utils/theme';
 import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getMonthSummary } from './utils/calculations';
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
-import { recordBnplPayment } from './utils/bnpl';
-import { advanceBillingDate } from './utils/subscriptions';
+import {postPayment} from './utils/payments';
 import { useBudgetData } from './hooks/useBudgetData';
-import { Slide, Tap } from './components/AnimatedUI';
+import { LedgerMotion, Slide, Tap } from './components/AnimatedUI';
 import { Profile } from './components/Profile';
 import { MerchantDirectory } from './components/MerchantDirectory';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
@@ -198,6 +197,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
         return Alert.alert('Currency rate required', error.message);
       }
     }
+    if(form.kind!=='rule'&&(!Number.isSafeInteger(Math.round(value*100))||Math.round(value*100)<=0))return Alert.alert('Enter a valid amount');
     const id = Date.now().toString();
     const { kind, goal } = form;
     if (kind === 'budget') save({ budget: value });
@@ -262,6 +262,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
+      if(enteredPart && (!part||part>=value))return Alert.alert('Each split must be at least one cent.');
       const added = [{ ...base, id, category, conversion:original(enteredAmount-enteredPart,preferences), amount: Math.round((value-part)*100)/100 }];
       if (part) added.push({ ...base, id: id + 's', category: splitCat, conversion:original(enteredPart,preferences),amount: part });
       const favorites = data.favorites || [];
@@ -277,7 +278,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const today = new Date();
   const { expenses, spent, income } = getMonthSummary(data.items, today);
   const entry = i => (
-    <Tap key={i.id} style={[transactionCard, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
+    <LedgerMotion key={i.id}><Tap style={[transactionCard, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
       <View style={{ flex: 1, gap: 3 }}>
         <Text numberOfLines={1} style={[text, { fontWeight: '600' }]}>{ICONS[i.category]}  {i.merchant || i.category}</Text>
         <Text numberOfLines={1} style={[text, { opacity: 0.65, fontSize: 12 }]}>
@@ -285,10 +286,14 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
         </Text>
       </View>
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
-    </Tap>
+    </Tap></LedgerMotion>
   );
 
   const logFavorite = f => {
+    if(f.accountId&&!data.accounts.some(a=>a.id===f.accountId&&!a.archived)){
+      setFeedback(notice('Restore the archived account before using this favorite.',{error:true}));
+      return;
+    }
     const item = { ...f, accountId:data.accounts.some(a=>a.id===f.accountId&&!a.archived)?f.accountId:data.defaultAccount, id: Date.now().toString(), date: new Date().toISOString() };
     save({
       items: [item, ...data.items],
@@ -357,13 +362,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       date: new Date().toISOString(),
       accountId, paymentMethod: 'Cash',
     };
-    save(current => ({
-      ...current,
-      bnplPlans: (current.bnplPlans || []).map(item =>
-        item.id === planId ? recordBnplPayment(item, 1, amountLkr) : item
-      ),
-      items: [transaction, ...(current.items || [])],
-    }));
+    save(current=>postPayment(current,transaction,{planId}));
   };
 
   const logSubscriptionPayment = (subscriptionId,accountId) => {
@@ -401,18 +400,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
       conversion:original(subscription.amount,{...preferences,defaultCurrency:subscription.currency}),
       subscriptionPaymentKey: billingKey,
     };
-    save(current => {
-      if ((current.items || []).some(item => item.subscriptionPaymentKey === billingKey)) return current;
-      return {
-        ...current,
-        items: [transaction, ...(current.items || [])],
-        subscriptions: (current.subscriptions || []).map(item =>
-          item.id === subscriptionId
-            ? { ...item, nextBillingDate: advanceBillingDate(item.nextBillingDate || billingDateIso, item.cycle, item.customDays) }
-            : item
-        ),
-      };
-    });
+    save(current=>postPayment(current,transaction,{subscriptionId,billingDateIso}));
   };
 
   const num = t => parseAmount(t) || 0;
@@ -475,7 +463,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           </ScrollView>
         )}
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />
-        <TransactionDetails transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
+        <TransactionDetails accountName={data.accounts.find(a=>a.id===selectedTransaction?.accountId)?.name} hidden={preferences.amountsVisible===false} transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
         <MerchantDirectory
           visible={merchantDirectoryVisible}
           data={data}

@@ -1,3 +1,4 @@
+import {RateSource} from '../components/RateSource';
 import { useState } from 'react';
 import { Alert, Modal, Pressable, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -163,6 +164,7 @@ export function TransactionsTab({deleteTransaction,
   return (
     <>
       <SectionList
+        ListFooterComponent={data.preferences.automatic ? <RateSource c={c}/> : null}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 160, gap: 10 }}
         sections={sections}

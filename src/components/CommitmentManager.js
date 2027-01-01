@@ -204,7 +204,7 @@ export function CommitmentManager({
             <SummaryLine label="Annual equivalent" value={money(subscriptionSummary.annual)} c={c} />
             {subscriptionSummary.unpricedCount > 0 && (
               <Text style={{ color: c.negative, fontSize: 13 }}>
-                {subscriptionSummary.unpricedCount} active subscription(s) need a manual currency rate in Settings.
+                {subscriptionSummary.unpricedCount} active subscription(s) need an exchange rate in Settings.
               </Text>
             )}
           </>

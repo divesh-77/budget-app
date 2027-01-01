@@ -25,7 +25,7 @@ function formatCurrencyAmount(amount, currency, format, exchangeRates) {
   const details = CURRENCIES.find(item => item.code === currency) || CURRENCIES[0];
   const value = fromBaseCurrency(amount, details.code, exchangeRates);
   const formatted = details.code === CURRENCY.code
-    ? Math.round(value).toLocaleString(CURRENCY.locale)
+    ? value.toLocaleString(CURRENCY.locale,{maximumFractionDigits:2})
     : (Math.round(value * 100) / 100).toLocaleString(CURRENCY.locale, {
       maximumFractionDigits: 2,
       minimumFractionDigits: 0,

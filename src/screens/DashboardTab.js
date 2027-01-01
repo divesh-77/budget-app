@@ -4,7 +4,7 @@ import {AccountPicker} from '../components/AccountPicker';
 import {router} from 'expo-router';
 import {balances} from '../utils/accounts';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Tap } from '../components/AnimatedUI';
+import { LedgerMotion, Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
@@ -44,7 +44,7 @@ export function DashboardTab({
       <View style={[card,styles.hero]}>
         <Tap onPress={()=>router.push('/accounts')} style={{gap:8}}>
           <Text style={[text,styles.label]}>RECORDED BALANCE  ›</Text>
-          <Text style={[s.title,{color:c.text}]}>{money(combined)}</Text>
+          <LedgerMotion key={combined}><Text style={[s.title,{color:c.text}]}>{money(combined)}</Text></LedgerMotion>
         </Tap>
         <View style={styles.metricRow}>
           <Metric label="Income this month" value={money(income)} color={green} text={text} />

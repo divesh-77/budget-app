@@ -1,3 +1,4 @@
+import {postPayment} from '../src/utils/payments.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {migrateBudgetData} from '../src/utils/budgetData.js';
@@ -41,4 +42,30 @@ test('activity rolls across years, bins cents and excludes transfer principal',(
  assert.equal(series.length,length);
  for(const key of ['income','expense'])assert.equal(series.reduce((a,p)=>a+p[key],0),period==='YTD'?0:42.13);
  }
+});
+
+test('posting commitments atomically updates schedule and ledger once',()=>{
+ const date='2026-01-01T00:00:00.000Z';
+ const initial=migrateBudgetData({subscriptions:[{id:'s',cycle:'monthly',status:'active',nextBillingDate:date}],bnplPlans:[{id:'p',schedule:[{index:1,paidAmount:0,amount:50}]}]});
+ const tx={id:'a',amount:25,type:'expense',accountId:'purse',date};
+ const d=postPayment(initial,tx,{planId:'p'});
+ assert.equal(d.bnplPlans[0].schedule[0].paidAmount,25);
+ assert.equal(postPayment(d,tx,{planId:'p'}),d);
+ const sub={...tx,id:'b',accountId:'boc',subscriptionPaymentKey:'s|'+date};
+ const paid=postPayment(d,sub,{subscriptionId:'s',billingDateIso:date});
+ assert.notEqual(paid.subscriptions[0].nextBillingDate,date);
+ assert.equal(postPayment(paid,{...sub,id:'c'},{subscriptionId:'s'}),paid);
+ assert.equal(balances(paid).combined,-50);
+});
+
+test('archive and inclusion only affect the combined view and survive a restart',()=>{
+ const data=migrateBudgetData(null);
+ const before=transfer(data,{id:'move',from:'commercial',to:'purse',amount:10.55,fee:0,date:new Date().toISOString()});
+ const next=migrateBudgetData(JSON.parse(JSON.stringify({...before,accounts:before.accounts.map(a=>a.id==='commercial'?{...a,archived:true}:a)})));
+ assert.equal(balances(next).combined,10.55);
+ assert.equal(balances(next).byId.commercial,-10.55);
+ assert.equal(next.items.length,0);
+ assert.throws(()=>transfer(next,{id:'blocked',from:'commercial',to:'purse',amount:1,fee:0}));
+ next.accounts=next.accounts.map(a=>a.id==='purse'?{...a,include:false}:a);
+ assert.equal(balances(next).combined,0);
 });

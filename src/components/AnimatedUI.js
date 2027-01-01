@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
 
@@ -122,4 +122,10 @@ export function MotionPressable({ children, style, onPress, onLongPress, disable
       </Animated.View>
     </Pressable>
   );
+}
+
+export function LedgerMotion({children}){
+ const reduced=useReduceMotion();
+ if(reduced)return <View>{children}</View>;
+ return <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} layout={LinearTransition.duration(200)}>{children}</Animated.View>
 }

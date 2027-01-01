@@ -1,0 +1,19 @@
+/* Expo Router's web tab list floats over the top of the active screen by default. */
+[role="tablist"][aria-label="Main"] {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  border-radius: 0;
+  flex-shrink: 0;
+  height: 52px;
+}
+[role="tablist"][aria-label="Main"] [role="tab"] {
+  flex: 1;
+  padding-inline: 5px;
+  --expo-router-tabs-font-size: clamp(12px, 3.5vw, 15px);
+}
+[role="tablist"][aria-label="Main"] + [role="tabpanel"],
+[role="tablist"][aria-label="Main"] ~ [role="tabpanel"] {
+  min-height: 0;
+}

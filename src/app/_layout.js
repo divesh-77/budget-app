@@ -1,3 +1,4 @@
+import '../styles/tabs.css';
 import {StatusBar} from 'expo-status-bar';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
@@ -18,6 +19,8 @@ function AppTabs() {
       <StatusBar style={theme.dark?"light":"dark"}/>
       <NativeTabs
         disableTransparentOnScrollEdge
+        indicatorColor={theme.soft}
+        labelStyle={{default:{color:theme.muted},selected:{color:theme.accent}}}
         tintColor={theme.accent}
         backgroundColor={theme.card}>
         <NativeTabs.Trigger name="(home)">

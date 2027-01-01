@@ -22,3 +22,9 @@ test('public quote request, inverse rates, offline cache, expiry, historical sna
  await assert.rejects(fetchRates(async()=>({ok:false})));
  assert.throws(()=>fromBaseCurrency(5,'USD',{}));
 });
+
+test('reject incomplete quotes and never roll back a newer cache',async()=>{
+ const cached={rateTime:1200,exchangeRates:{USD:100}};
+ await assert.rejects(fetchRates(async()=>({ok:true,json:async()=>({result:'success',base_code:'LKR',time_last_update_unix:2,rates:{USD:0.01}})})),/Missing rate/);
+ assert.equal(withRates(cached,{rateTime:1000}),cached);
+});
