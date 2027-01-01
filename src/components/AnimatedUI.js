@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import { useEffect } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
 
@@ -15,11 +16,20 @@ function useFeedback() {
 }
 
 export function Tap({ onPress, onLongPress, style, children }) {
-  const [scale] = useState(() => new Animated.Value(1));
+  const scale = useSharedValue(1);
   const reduceMotion = useReduceMotion();
   const feedback = useFeedback();
-  const animate = value =>
-    !reduceMotion && Animated.spring(scale, { toValue: value, useNativeDriver: true }).start();
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  const animate = value => {
+    if (!reduceMotion) scale.set(withSpring(value, { damping: 20, stiffness: 300 }));
+  };
+
+  useEffect(() => {
+    if (reduceMotion) scale.set(1);
+  }, [reduceMotion, scale]);
+
   return (
     <Pressable
       onPress={event => {
@@ -29,53 +39,73 @@ export function Tap({ onPress, onLongPress, style, children }) {
       onLongPress={onLongPress}
       onPressIn={() => animate(0.95)}
       onPressOut={() => animate(1)}>
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+      <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
     </Pressable>
   );
 }
 
 export function Grow({ to, side, style }) {
-  const [value] = useState(() => new Animated.Value(0));
+  const value = useSharedValue(0);
   const reduceMotion = useReduceMotion();
+  const target = side === 'width' ? Math.max(0, Math.min(to, 1)) : to;
+  const animatedStyle = useAnimatedStyle(() => ({
+    [side]: side === 'width' ? `${value.get() * 100}%` : value.get(),
+  }));
+
   useEffect(() => {
-    if (reduceMotion) return;
-    Animated.timing(value, { toValue: to, duration: 500, useNativeDriver: false }).start();
-  }, [to, value, reduceMotion]);
+    value.set(reduceMotion ? target : withTiming(target, { duration: 500 }));
+  }, [target, value, reduceMotion]);
+
   if (reduceMotion) {
-    const size = side === 'width' ? `${Math.max(0, Math.min(to, 1)) * 100}%` : to;
+    const size = side === 'width' ? `${target * 100}%` : target;
     return <View style={[style, { [side]: size }]} />;
   }
-  const size = side === 'width'
-    ? value.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] })
-    : value;
-  return <Animated.View style={[style, { [side]: size }]} />;
+
+  return <Animated.View style={[style, animatedStyle]} />;
 }
 
 export function Slide({ children }) {
-  const [value] = useState(() => new Animated.Value(0));
+  const value = useSharedValue(0);
   const reduceMotion = useReduceMotion();
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = value.get();
+    return {
+      opacity: progress,
+      transform: [{ translateX: (1 - progress) * 40 }],
+    };
+  });
+
   useEffect(() => {
-    if (reduceMotion) return;
-    Animated.timing(value, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    value.set(reduceMotion ? 1 : withTiming(1, { duration: 250 }));
   }, [value, reduceMotion]);
+
   if (reduceMotion) return <View style={{ gap: 12 }}>{children}</View>;
-  const translateX = value.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
+
   return (
-    <Animated.View style={{ gap: 12, opacity: value, transform: [{ translateX }] }}>
+    <Animated.View style={[{ gap: 12 }, animatedStyle]}>
       {children}
     </Animated.View>
   );
 }
 
 export function MotionPressable({ children, style, onPress, onLongPress, disabled, ...props }) {
-  const [scale] = useState(() => new Animated.Value(1));
+  const scale = useSharedValue(1);
   const reduceMotion = useReduceMotion();
   const feedback = useFeedback();
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+
   const animate = value => {
     if (!reduceMotion && !disabled) {
-      Animated.spring(scale, { toValue: value, useNativeDriver: true }).start();
+      scale.set(withSpring(value, { damping: 20, stiffness: 300 }));
     }
   };
+
+  useEffect(() => {
+    if (reduceMotion || disabled) scale.set(1);
+  }, [reduceMotion, disabled, scale]);
+
   return (
     <Pressable
       {...props}
@@ -87,7 +117,7 @@ export function MotionPressable({ children, style, onPress, onLongPress, disable
       onLongPress={onLongPress}
       onPressIn={() => animate(0.97)}
       onPressOut={() => animate(1)}>
-      <Animated.View style={[style, { transform: [{ scale }] }]}>
+      <Animated.View style={[style, animatedStyle]}>
         {children}
       </Animated.View>
     </Pressable>
