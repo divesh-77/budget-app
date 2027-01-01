@@ -30,6 +30,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
     setColor(COLORS[0]);
     setBudget('');
     setSubcategories([]);
+    setReassignTo('');
   };
   const openEdit = (key, value) => {
     setEditing(key);
@@ -38,6 +39,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
     setColor(value.color || COLORS[0]);
     setBudget(value.budget ? String(value.budget) : '');
     setSubcategories(value.subcategories || []);
+    setReassignTo('');
   };
   const saveCategory = () => {
     const cleanName = name.trim();
@@ -50,7 +52,6 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
     const next = { ...categories };
     if (editing && editing !== cleanName) {
       delete next[editing];
-      Object.keys(next).forEach(() => {});
     }
     next[cleanName] = { name: cleanName, icon, color, budget: amount, subcategories };
     onSave({ categories: next, renamedCategory: editing && editing !== cleanName ? { from: editing, to: cleanName } : null });
@@ -68,8 +69,13 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
       Alert.alert('Cannot delete category', 'Keep at least one category.');
       return;
     }
-    const target = reassignTo || Object.keys(categories).find(name => name !== key);
-    if (!target || target === key) return;
+    const target = (reassignTo && reassignTo !== key && categories[reassignTo])
+      ? reassignTo
+      : Object.keys(categories).find(name => name !== key);
+    if (!target || target === key) {
+      Alert.alert('Cannot delete category', 'Select a valid category to reassign existing transactions.');
+      return;
+    }
     Alert.alert(
       'Delete category?',
       `Existing transactions in "${key}" will be reassigned to "${target}".`,
@@ -78,10 +84,14 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => onSave({
-            categories: Object.fromEntries(Object.entries(categories).filter(([name]) => name !== key)),
-            deletedCategory: { from: key, to: target },
-          }),
+          onPress: () => {
+            setEditing(null);
+            setReassignTo('');
+            onSave({
+              categories: Object.fromEntries(Object.entries(categories).filter(([name]) => name !== key)),
+              deletedCategory: { from: key, to: target },
+            });
+          },
         },
       ]
     );
