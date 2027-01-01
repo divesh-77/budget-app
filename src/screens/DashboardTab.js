@@ -1,7 +1,10 @@
+import {useState} from 'react';
+import {Activity} from '../components/Activity';
+import {AccountPicker} from '../components/AccountPicker';
 import {router} from 'expo-router';
 import {balances} from '../utils/accounts';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Grow, Tap } from '../components/AnimatedUI';
+import { Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
@@ -16,14 +19,13 @@ export function DashboardTab({
   income,
   wait,
   remaining,
-  days,
-  top,
+
   icons,
   money,
   green,
   red,
   open,
-  bar,
+
   row,
   entry,
   logFavorite,
@@ -31,51 +33,38 @@ export function DashboardTab({
   save,
   onViewHistory,
 }) {
+  const [period,setPeriod]=useState('7D');
+  const [account,select]=useState('all');
+  const {combined,byId}=balances(data);
+  const active=data.accounts.some(a=>a.id===account&&!a.archived)?account:'all';
+  const items=active==='all'?data.items:data.items.filter(i=>i.accountId===active);
   return (
     <>
-      <View style={styles.welcome}>
-        <Text style={[text, { fontSize: 21, fontWeight: '700' }]}>{greeting}</Text>
-        <Text style={[text, styles.secondary]}>A clear view of your money this month.</Text>
-      </View>
-      <Tap style={card} onPress={()=>router.push('/accounts')}>
-        <Text style={text}>Accounts  ›</Text><Text style={[s.title,{color:c.text}]}>{money(balances(data).combined)}</Text>
-      </Tap>
-      <Tap style={[card, styles.hero]} onPress={() => open('budget')}>
-        <View style={s.between}>
-          <Text style={[text, styles.label]}>MONTHLY BUDGET</Text>
-          <Text style={[text, { color: data.budget && spent > data.budget ? red : green, fontWeight: '600' }]}>
-            {data.budget ? `${Math.round((spent / data.budget) * 100)}% used` : 'Set up'}
-          </Text>
-        </View>
-        <Text style={[s.title, { color: spent > data.budget && data.budget ? red : green }]}>
-          {data.budget ? money(data.budget - spent) : 'Set a budget'}
-        </Text>
-        <Text style={[text, styles.secondary]}>{data.budget ? 'remaining in your monthly plan' : 'Tap to add a monthly limit'}</Text>
-        {bar(data.budget ? Math.min(spent / data.budget, 1) : 0, spent > data.budget ? red : green)}
+      <Text style={[text,styles.secondary]}>{greeting}</Text>
+      <View style={[card,styles.hero]}>
+        <Tap onPress={()=>router.push('/accounts')} style={{gap:8}}>
+          <Text style={[text,styles.label]}>RECORDED BALANCE  ›</Text>
+          <Text style={[s.title,{color:c.text}]}>{money(combined)}</Text>
+        </Tap>
         <View style={styles.metricRow}>
-          <Metric label="Income" value={money(income)} color={green} text={text} />
-          <View style={[styles.divider, { backgroundColor: c.soft }]} />
-          <Metric label="Spent" value={money(spent)} color={red} text={text} />
+          <Metric label="Income this month" value={money(income)} color={green} text={text} />
+          <View style={[styles.divider,{backgroundColor:c.soft}]} />
+          <Metric label="Spent this month" value={money(spent)} color={red} text={text} />
         </View>
-      </Tap>
-      <Tap style={[card, styles.payday]} onPress={() => open('payday')}>
-        {data.payday ? (
-          <>
-            <View style={s.between}>
-              <Text style={[text, { fontWeight: '700' }]}>Until payday</Text>
-              <Text style={{ color: green, fontWeight: '700' }}>In {wait} day{wait === 1 ? '' : 's'}</Text>
-            </View>
-            <Text style={[text, styles.secondary]}>Tap to update your payday</Text>
-            {row('Available until then', money(remaining), remaining < 0 ? red : green)}
-            {row('Daily guide', money(Math.max(0, remaining) / (wait || 1)))}
-          </>
-        ) : (
-          <>
-            <Text style={[text, { fontWeight: '700' }]}>Plan around payday</Text>
-            <Text style={[text, styles.secondary]}>Add a payday to see your daily spending guide.</Text>
-          </>
-        )}
-      </Tap>
+        <Tap onPress={()=>open('budget')}>{row('Monthly budget',data.budget?money(data.budget):'Set limit  ›')}</Tap>
+      </View>
+      <View style={card}>
+        <AccountPicker all accounts={data.accounts} label="Financial activity" c={c} value={active} onChange={select}/>
+        <Activity items={items} period={period} setPeriod={setPeriod} c={c} money={money} hidden={data.preferences.amountsVisible===false}/>
+      </View>
+      <SectionHeading title="Accounts" action="Manage" onPress={()=>router.push('/accounts')} text={text} accent={c.accent}/>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.favorites}>
+        {data.accounts.filter(a=>!a.archived).map(a=><Tap key={a.id} onPress={()=>router.push({pathname:'/accounts',params:{mode:'detail',id:a.id}})}
+          style={[card,{borderLeftColor:a.color,borderLeftWidth:4,maxWidth:210}]}>
+          <Text style={[text,styles.secondary]} numberOfLines={1}>{a.icon} {a.name}</Text>
+          <Text style={[text,{fontWeight:'700'}]}>{money(byId[a.id])}</Text>
+        </Tap>)}
+      </ScrollView>
       {(data.favorites || []).length > 0 && (
         <>
           <SectionHeading title="Quick entries" subtitle="Tap to add · hold to remove" text={text} />
@@ -99,10 +88,10 @@ export function DashboardTab({
       <SectionHeading title="Recent activity" action="See all" onPress={onViewHistory} text={text} accent={c.accent} />
       {data.items.length === 0 ? (
         <View style={card}>
-          <Text style={[text, styles.secondary]}>No transactions yet. Add your first expense or income above.</Text>
+          <Text style={[text, styles.secondary]}>No transactions yet. Tap + to record one.</Text>
         </View>
       ) : (
-        data.items.slice(0, 3).map(entry)
+        [...data.items].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0, 3).map(entry)
       )}
       {(() => {
         const bnpl = getBnplSummary(data.bnplPlans);
@@ -118,20 +107,10 @@ export function DashboardTab({
           </View>
         );
       })()}
-      <View style={card}>
-        <Text style={[text, { fontWeight: '700' }]}>Last 7 days</Text>
-        <View style={s.chart}>
-          {days.map(d => (
-            <View key={d.label} style={s.day}>
-              <View style={s.pair}>
-                <Grow side="height" to={(d.in / top) * 100} style={[s.column, { backgroundColor: green }]} />
-                <Grow side="height" to={(d.out / top) * 100} style={[s.column, { backgroundColor: red }]} />
-              </View>
-              <Text style={{ color: c.text }}>{d.label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
+      <Tap style={card} onPress={()=>open('payday')}>
+        {row('Payday',data.payday?'In '+wait+' days':'Set payday  ›')}
+        {!!data.payday&&row('Available this cycle',money(remaining))}
+      </Tap>
     </>
   );
 }

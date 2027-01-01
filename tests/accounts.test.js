@@ -33,3 +33,12 @@ test('subscription and BNPL entries reduce only selected accounts',()=>{
  assert.equal(balances(d).byId.commercial,-10);
  assert.equal(balances(d).byId.boc,-15);
 });
+test('activity rolls across years, bins cents and excludes transfer principal',()=>{
+ const now=new Date(2026,0,2);
+ const rows=['income','expense','transfer'].map(type=>({type,amount:42.13,date:new Date(2025,11,31)}));
+ for(const [period,length] of [['7D',7],['30D',30],['3M',3],['6M',6],['YTD',1]]){
+ const series=activity(rows,period,now);
+ assert.equal(series.length,length);
+ for(const key of ['income','expense'])assert.equal(series.reduce((a,p)=>a+p[key],0),period==='YTD'?0:42.13);
+ }
+});
