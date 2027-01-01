@@ -1,5 +1,5 @@
 export const BUDGET_STORAGE_KEY = 'budget-data';
-export const STORAGE_VERSION = 2;
+export const STORAGE_VERSION = 3;
 export const COLOMBO_TIMEZONE = 'Asia/Colombo';
 
 export const CURRENCY = {
