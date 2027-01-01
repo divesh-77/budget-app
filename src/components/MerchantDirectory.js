@@ -161,7 +161,7 @@ export function MerchantDirectory({
                   <Text style={{ color: c.text, fontWeight: '600' }}>{item.category}</Text>
                   <Text style={{ color: c.text, opacity: 0.65 }}>{new Date(item.date).toLocaleDateString()}</Text>
                 </View>
-                <Text style={{ color: item.type === 'income' ? accent : '#E5484D', fontWeight: '700' }}>
+                <Text style={{                 color: item.type === 'income' ? c.positive : c.negative, fontWeight: '700' }}>
                   {item.type === 'income' ? '+' : '−'} {money(item.amount)}
                 </Text>
               </MotionPressable>
@@ -179,7 +179,7 @@ export function MerchantDirectory({
               value={query}
               onChangeText={setQuery}
               placeholder="Search merchants"
-              placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+              placeholderTextColor={c.muted}
               style={[styles.search, { backgroundColor: c.card, color: c.text }]}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>

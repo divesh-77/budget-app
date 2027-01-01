@@ -11,7 +11,7 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
           <MotionPressable accessibilityRole="button" hitSlop={10} onPress={onClose}>
-            <Text style={{ color: '#0066C9', fontSize: 17 }}>Close</Text>
+            <Text style={{ color: c.accent, fontSize: 17 }}>Close</Text>
           </MotionPressable>
           <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Transaction details</Text>
           <View style={{ width: 44 }} />
@@ -19,7 +19,7 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
         <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
           <Slide>
           <View style={{ backgroundColor: c.card, borderRadius: 20, padding: 18, gap: 12 }}>
-            <Text style={{ color: transaction.type === 'income' ? '#2E92E4' : '#E5484D', fontSize: 30, fontWeight: '800' }}>
+            <Text style={{ color: transaction.type === 'income' ? c.positive : c.negative, fontSize: 30, fontWeight: '800' }}>
               {transaction.type === 'income' ? '+' : '-'} {money(transaction.amount)}
             </Text>
             <DetailRow label="Type" value={transaction.type === 'income' ? 'Income' : 'Expense'} c={c} />
@@ -29,9 +29,9 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
             <DetailRow label="Time" value={date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} c={c} />
             <DetailRow label="Note" value={transaction.note || 'No note'} c={c} />
           </View>
-          <ActionButton label="Edit transaction" color="#0066C9" c={c} onPress={onEdit} />
-          <ActionButton label="Duplicate transaction" color="#00796B" c={c} onPress={onDuplicate} />
-          <ActionButton label="Delete transaction" color="#E5484D" c={c} onPress={onDelete} />
+          <ActionButton label="Edit transaction" color={c.accent} c={c} onPress={onEdit} />
+          <ActionButton label="Duplicate transaction" color={c.positive} c={c} onPress={onDuplicate} />
+          <ActionButton label="Delete transaction" color={c.negative} c={c} onPress={onDelete} />
           </Slide>
         </ScrollView>
       </SafeAreaView>

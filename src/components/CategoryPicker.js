@@ -37,7 +37,7 @@ export function CategoryPicker({ visible, categories, selected, c, accent, title
           value={query}
           onChangeText={setQuery}
           placeholder="Search categories"
-          placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+          placeholderTextColor={c.muted}
           style={[styles.search, { backgroundColor: c.card, color: c.text }]}
         />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>

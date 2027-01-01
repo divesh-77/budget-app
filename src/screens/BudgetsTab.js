@@ -131,7 +131,7 @@ export function BudgetsTab({
               onChangeText={setCut}
               keyboardType="number-pad"
               placeholder="Spend less by (%)"
-              placeholderTextColor="#888"
+              placeholderTextColor={c.muted}
             />
             <TextInput
               style={[s.input, { backgroundColor: c.soft, color: c.text }]}
@@ -139,7 +139,7 @@ export function BudgetsTab({
               onChangeText={setExtra}
               keyboardType="number-pad"
               placeholder="Earn extra per month"
-              placeholderTextColor="#888"
+              placeholderTextColor={c.muted}
             />
             {row('Saved per month', money(whatIf), whatIf < 0 ? red : green)}
             {row('In 12 months', money(balance + whatIf * 12))}

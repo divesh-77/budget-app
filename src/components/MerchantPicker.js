@@ -15,6 +15,7 @@ export function MerchantPicker({
   onBrowse,
 }) {
   const [query, setQuery] = useState('');
+  const accent = c.accent;
   const results = searchMerchants(query, customMerchants).slice(0, 12);
 
   return (
@@ -24,7 +25,7 @@ export function MerchantPicker({
         value={query}
         onChangeText={setQuery}
         placeholder="Search merchant (e.g. Keells, PickMe, CEB)"
-        placeholderTextColor="#888"
+        placeholderTextColor={c.muted}
       />
       {recentMerchants.length > 0 && !query && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -33,7 +34,7 @@ export function MerchantPicker({
               key={'rec-' + name}
               onPress={() => onSelect({ name })}
               style={{
-                backgroundColor: selectedMerchant === name ? '#2E92E4' : c.soft,
+                backgroundColor: selectedMerchant === name ? accent : c.soft,
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
@@ -52,7 +53,7 @@ export function MerchantPicker({
               key={'fav-' + name}
               onPress={() => onSelect({ name })}
               style={{
-                backgroundColor: selectedMerchant === name ? '#2E92E4' : c.soft,
+                backgroundColor: selectedMerchant === name ? accent : c.soft,
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
@@ -72,7 +73,7 @@ export function MerchantPicker({
               key={m.id || m.name}
               onPress={() => onSelect(m)}
               style={{
-                backgroundColor: active ? '#2E92E4' : c.soft,
+                backgroundColor: active ? accent : c.soft,
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
@@ -90,14 +91,14 @@ export function MerchantPicker({
               onSelect({ name: query.trim() });
               setQuery('');
             }}
-            style={{ backgroundColor: '#2E92E4', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}>
+            style={{ backgroundColor: accent, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}>
             <Text style={{ color: '#fff', fontWeight: '600' }}>{`+ Add "${query.trim()}"`}</Text>
           </MotionPressable>
         )}
       </ScrollView>
       {onBrowse && (
         <Pressable accessibilityRole="button" onPress={onBrowse} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-          <Text style={{ color: '#2E92E4', fontWeight: '600' }}>Browse all merchants  ›</Text>
+          <Text style={{ color: accent, fontWeight: '600' }}>Browse all merchants  ›</Text>
         </Pressable>
       )}
     </View>

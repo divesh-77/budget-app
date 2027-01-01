@@ -19,7 +19,7 @@ export function Profile({ data, c, onSave }) {
   };
   const preferences = data.preferences || {};
   const currency = CURRENCIES.find(item => item.code === preferences.defaultCurrency) || CURRENCIES[0];
-  const accent = data.dark ? '#72B9FF' : '#0066C9';
+  const accent = c.accent;
   const close = () => { if (!busy) setDraft(null); };
   const update = (key, value) => setDraft(old => ({ ...old, [key]: value }));
 
@@ -103,7 +103,7 @@ export function Profile({ data, c, onSave }) {
         <TextInput
           accessibilityLabel={label}
           placeholder={placeholder}
-          placeholderTextColor={c.text + '99'}
+          placeholderTextColor={c.muted}
           value={draft[key]}
           onChangeText={value => update(key, value)}
           editable={!busy}

@@ -25,9 +25,6 @@ import { BudgetsTab } from './screens/BudgetsTab';
 import { GoalsTab } from './screens/GoalsTab';
 import { SettingsTab } from './screens/SettingsTab';
 
-const GREEN = COLORS.green;
-const RED = COLORS.red;
-
 export default function Budget({ tab }) {
   const { data, save, persist, setTheme } = useBudgetData();
   const systemColorScheme = useColorScheme();
@@ -82,6 +79,8 @@ export default function Budget({ tab }) {
   ));
   ICONS.Income = DEFAULT_ICONS.Income;
   const c = { ...(dark ? THEMES.dark : THEMES.light), dark, accent: BLUE };
+  const GREEN = c.positive;
+  const RED = c.negative;
   const money = n => preferences.amountsVisible === false ? '••••' : formatMoney(n, preferences);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
   const hour = new Date().getHours();
@@ -346,7 +345,7 @@ export default function Budget({ tab }) {
             {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
             {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
-            {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
+            {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
           </Slide>
         </ScrollView>
         {deletedTransaction && (

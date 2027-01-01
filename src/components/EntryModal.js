@@ -88,7 +88,7 @@ export function EntryModal({
                 onPress={() => setCategoryPickerVisible(true)}
                 style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
                 <Text style={[text, { fontWeight: '600' }]}>{cats[cat]?.icon || '🏷️'}  {cat}</Text>
-                <Text style={[text, { color: '#8A8F98', fontSize: 20 }]}>›</Text>
+                <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
               </Pressable>
             </View>
           )}
@@ -126,7 +126,7 @@ export function EntryModal({
               value={name}
               onChangeText={setName}
               placeholder="Name"
-              placeholderTextColor="#888"
+              placeholderTextColor={c.muted}
             />
           )}
           {form?.kind === 'rule' ? (
@@ -135,7 +135,7 @@ export function EntryModal({
               value={name}
               onChangeText={setName}
               placeholder="Word, e.g. uber"
-              placeholderTextColor="#888"
+              placeholderTextColor={c.muted}
             />
           ) : (
             <TextInput
@@ -144,7 +144,7 @@ export function EntryModal({
               onChangeText={setAmount}
               keyboardType="decimal-pad"
               placeholder={form?.kind === 'payday' ? 'Day of month (1-31)' : `Amount (${currencyCode})`}
-              placeholderTextColor="#888"
+              placeholderTextColor={c.muted}
             />
           )}
           {(form?.kind === 'expense' || form?.kind === 'income') && (
@@ -154,7 +154,7 @@ export function EntryModal({
                 value={note}
                 onChangeText={setNote}
                 placeholder="Note (optional)"
-                placeholderTextColor="#888"
+                placeholderTextColor={c.muted}
               />
               <Text style={text}>Date and time</Text>
               <DateTimePicker
@@ -173,7 +173,7 @@ export function EntryModal({
                 <Text style={text}>Split category (optional)</Text>
                 {splitCat && (
                   <Pressable accessibilityRole="button" onPress={() => setSplitCat(null)}>
-                    <Text style={{ color: '#E5484D', fontWeight: '600' }}>Remove</Text>
+                    <Text style={{ color: c.negative, fontWeight: '600' }}>Remove</Text>
                   </Pressable>
                 )}
               </View>
@@ -182,7 +182,7 @@ export function EntryModal({
                 onPress={() => setSplitCategoryPickerVisible(true)}
                 style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
                 <Text style={text}>{splitCat ? `${cats[splitCat]?.icon || '🏷️'}  ${splitCat}` : 'Choose a category to split'}</Text>
-                <Text style={[text, { color: '#8A8F98', fontSize: 20 }]}>›</Text>
+                <Text style={[text, { color: c.muted, fontSize: 20 }]}>›</Text>
               </Pressable>
               {splitCat && (
                 <TextInput
@@ -191,7 +191,7 @@ export function EntryModal({
                   onChangeText={setSplitAmount}
                   keyboardType="decimal-pad"
                   placeholder={`Amount for ${splitCat} (${currencyCode})`}
-                  placeholderTextColor="#888"
+                  placeholderTextColor={c.muted}
                 />
               )}
             </>
@@ -222,7 +222,7 @@ export function EntryModal({
         categories={cats}
         selected={cat}
         c={c}
-        accent={c.accent || '#2E92E4'}
+        accent={c.accent}
         title="Choose category"
         onSelect={setCat}
         onClose={() => setCategoryPickerVisible(false)}
@@ -232,7 +232,7 @@ export function EntryModal({
         categories={cats}
         selected={splitCat}
         c={c}
-        accent={c.accent || '#2E92E4'}
+        accent={c.accent}
         title="Split category"
         onSelect={setSplitCat}
         onClose={() => setSplitCategoryPickerVisible(false)}

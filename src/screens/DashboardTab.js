@@ -96,7 +96,7 @@ export function DashboardTab({
           </ScrollView>
         </>
       )}
-      <SectionHeading title="Recent activity" action="See all" onPress={onViewHistory} text={text} />
+      <SectionHeading title="Recent activity" action="See all" onPress={onViewHistory} text={text} accent={c.accent} />
       {data.items.length === 0 ? (
         <View style={card}>
           <Text style={[text, styles.secondary]}>No transactions yet. Add your first expense or income above.</Text>
@@ -144,7 +144,7 @@ function Metric({ label, value, color, text }) {
   );
 }
 
-function SectionHeading({ title, subtitle, action, onPress, text }) {
+function SectionHeading({ title, subtitle, action, onPress, text, accent }) {
   return (
     <View style={s.between}>
       <View style={styles.sectionCopy}>
@@ -153,7 +153,7 @@ function SectionHeading({ title, subtitle, action, onPress, text }) {
       </View>
       {action && (
         <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8}>
-          <Text style={{ color: '#2E92E4', fontWeight: '600' }}>{action}</Text>
+          <Text style={{ color: accent, fontWeight: '600' }}>{action}</Text>
         </Pressable>
       )}
     </View>

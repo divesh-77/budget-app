@@ -86,7 +86,7 @@ export function TransactionsTab({
         value={historyFilters.search}
         onChangeText={value => updateHistoryFilter('search', value)}
         placeholder="Search merchant, category or note"
-        placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+        placeholderTextColor={c.muted}
       />
       <View style={s.between}>
         <View style={s.wrap}>
@@ -176,7 +176,7 @@ export function TransactionsTab({
                   value={draftFilters.startDate}
                   onChangeText={value => updateDraftFilter('startDate', value)}
                   placeholder="Start · YYYY-MM-DD"
-                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                  placeholderTextColor={c.muted}
                 />
                 <TextInput
                   accessibilityLabel="End date"
@@ -184,7 +184,7 @@ export function TransactionsTab({
                   value={draftFilters.endDate}
                   onChangeText={value => updateDraftFilter('endDate', value)}
                   placeholder="End · YYYY-MM-DD"
-                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                  placeholderTextColor={c.muted}
                 />
               </View>
             </View>
@@ -198,7 +198,7 @@ export function TransactionsTab({
                   onChangeText={value => updateDraftFilter('minAmount', value)}
                   keyboardType="decimal-pad"
                   placeholder="Minimum"
-                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                  placeholderTextColor={c.muted}
                 />
                 <TextInput
                   accessibilityLabel="Maximum amount"
@@ -207,7 +207,7 @@ export function TransactionsTab({
                   onChangeText={value => updateDraftFilter('maxAmount', value)}
                   keyboardType="decimal-pad"
                   placeholder="Maximum"
-                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                  placeholderTextColor={c.muted}
                 />
               </View>
             </View>

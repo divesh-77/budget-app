@@ -19,9 +19,10 @@ const PAGES = {
   rules: 'Category rules',
 };
 
-export function SettingsTab({ data, text, open, confirmDelete, save, accent }) {
+export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDelete, save, accent }) {
   const [page, setPage] = useState(null);
   const [rateDrafts, setRateDrafts] = useState({});
+  const data = { ...sourceData, ...theme, accent };
   const preferences = data.preferences || DEFAULT_PREFERENCES;
   const exchangeRates = preferences.exchangeRates || { LKR: 1 };
   const updatePreferences = change =>
@@ -220,8 +221,8 @@ export function SettingsTab({ data, text, open, confirmDelete, save, accent }) {
                       value={value}
                       onChangeText={rate => setRateDrafts(current => ({ ...current, [currency.code]: rate }))}
                       placeholder="Rate"
-                      placeholderTextColor={data.dark ? '#8A8F9B' : '#8A8F98'}
-                      style={[styles.rateInput, { backgroundColor: data.dark ? '#272B39' : '#F1F3F6', color: data.dark ? '#F1F2F8' : '#171A2B' }]}
+                      placeholderTextColor={data.muted}
+                      style={[styles.rateInput, { backgroundColor: data.soft, color: data.text }]}
                     />
                     <Pressable accessibilityRole="button" onPress={() => saveRate(currency.code)} style={styles.rateSave}>
                       <Text style={{ color: accent, fontWeight: '600' }}>Save</Text>
@@ -327,8 +328,8 @@ function labelFor(appearance) {
 function SettingsGroup({ title, c, children }) {
   return (
     <View style={styles.group}>
-      <Text style={[styles.groupTitle, { color: c.dark ? '#A3A8B4' : '#747986' }]}>{title}</Text>
-      <View style={[styles.groupContent, { backgroundColor: c.dark ? '#1B1E2B' : '#FFFFFE' }]}>{children}</View>
+      <Text style={[styles.groupTitle, { color: c.muted }]}>{title}</Text>
+      <View style={[styles.groupContent, { backgroundColor: c.card }]}>{children}</View>
     </View>
   );
 }
@@ -340,18 +341,18 @@ function SettingRow({ icon, title, detail, value, onPress, onLongPress, c, destr
       accessibilityLabel={title}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: c.dark ? '#303442' : '#ECEEF2' }]}>
+      style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: c.border }]}>
       {icon && (
-        <View style={[styles.icon, { backgroundColor: destructive ? '#E5484D' : '#2E92E4' }]}>
+        <View style={[styles.icon, { backgroundColor: destructive ? c.negative : c.accent }]}>
           <Text style={styles.iconText}>{icon}</Text>
         </View>
       )}
       <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: destructive ? '#E5484D' : c.dark ? '#F1F2F8' : '#171A2B' }]}>{title}</Text>
-        {detail && <Text style={[styles.rowDetail, { color: c.dark ? '#A3A8B4' : '#747986' }]}>{detail}</Text>}
+        <Text style={[styles.rowTitle, { color: destructive ? c.negative : c.text }]}>{title}</Text>
+        {detail && <Text style={[styles.rowDetail, { color: c.muted }]}>{detail}</Text>}
       </View>
-      {!!value && <Text style={[styles.rowValue, { color: c.dark ? '#A3A8B4' : '#747986' }]}>{value}</Text>}
-      {!!onPress && <Text style={[styles.chevron, { color: c.dark ? '#777D8A' : '#A6AAB2' }]}>›</Text>}
+      {!!value && <Text style={[styles.rowValue, { color: c.muted }]}>{value}</Text>}
+      {!!onPress && <Text style={[styles.chevron, { color: c.muted }]}>›</Text>}
     </Pressable>
   );
 }
@@ -363,24 +364,23 @@ function ChoiceRow({ label, detail, selected, onPress, c, accent, swatch, disabl
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.choice, !last && { borderBottomWidth: 1, borderBottomColor: c.dark ? '#303442' : '#ECEEF2' }, disabled && { opacity: 0.5 }]}>
+      style={[styles.choice, !last && { borderBottomWidth: 1, borderBottomColor: c.border }, disabled && { opacity: 0.5 }]}>
       {swatch && <View style={[styles.swatch, { backgroundColor: swatch }]} />}
       <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: c.dark ? '#F1F2F8' : '#171A2B' }]}>{label}</Text>
-        {!!detail && <Text style={[styles.rowDetail, { color: c.dark ? '#A3A8B4' : '#747986' }]}>{detail}</Text>}
+        <Text style={[styles.rowTitle, { color: c.text }]}>{label}</Text>
+        {!!detail && <Text style={[styles.rowDetail, { color: c.muted }]}>{detail}</Text>}
       </View>
       {selected && <Text style={{ color: accent, fontSize: 20, fontWeight: '700' }}>✓</Text>}
-      {!selected && swatch && <View style={[styles.swatch, { backgroundColor: swatch }]} />}
     </Pressable>
   );
 }
 
 function ToggleRow({ label, detail, value, onValueChange, c, accent, last }) {
   return (
-    <View style={[styles.choice, !last && { borderBottomWidth: 1, borderBottomColor: c.dark ? '#303442' : '#ECEEF2' }]}>
+    <View style={[styles.choice, !last && { borderBottomWidth: 1, borderBottomColor: c.border }]}>
       <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: c.dark ? '#F1F2F8' : '#171A2B' }]}>{label}</Text>
-        <Text style={[styles.rowDetail, { color: c.dark ? '#A3A8B4' : '#747986' }]}>{detail}</Text>
+        <Text style={[styles.rowTitle, { color: c.text }]}>{label}</Text>
+        <Text style={[styles.rowDetail, { color: c.muted }]}>{detail}</Text>
       </View>
       <Switch
         accessibilityLabel={label}
