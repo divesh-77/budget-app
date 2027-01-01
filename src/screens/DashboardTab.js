@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Grow, Tap } from '../components/AnimatedUI';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { getBnplSummary } from '../utils/bnpl';
@@ -28,38 +28,58 @@ export function DashboardTab({
   logFavorite,
   confirmDelete,
   save,
+  onViewHistory,
 }) {
   return (
     <>
-      <Text style={[text, { fontSize: 19, fontWeight: '700', marginBottom: 4 }]}>{greeting}</Text>
-      <Tap style={card} onPress={() => open('budget')}>
-        <Text style={text}>{data.budget ? 'Left this month' : 'Tap to set a monthly budget'}</Text>
+      <View style={styles.welcome}>
+        <Text style={[text, { fontSize: 21, fontWeight: '700' }]}>{greeting}</Text>
+        <Text style={[text, styles.secondary]}>A clear view of your money this month.</Text>
+      </View>
+      <Tap style={[card, styles.hero]} onPress={() => open('budget')}>
+        <View style={s.between}>
+          <Text style={[text, styles.label]}>MONTHLY BUDGET</Text>
+          <Text style={[text, { color: data.budget && spent > data.budget ? red : green, fontWeight: '600' }]}>
+            {data.budget ? `${Math.round((spent / data.budget) * 100)}% used` : 'Set up'}
+          </Text>
+        </View>
         <Text style={[s.title, { color: spent > data.budget && data.budget ? red : green }]}>
-          {money(data.budget ? data.budget - spent : 0)}
+          {data.budget ? money(data.budget - spent) : 'Set a budget'}
         </Text>
-        {bar(data.budget ? spent / data.budget : 0, spent > data.budget ? red : green)}
-        {row('Income', money(income), green)}
-        {row('Spent', money(spent), red)}
+        <Text style={[text, styles.secondary]}>{data.budget ? 'remaining in your monthly plan' : 'Tap to add a monthly limit'}</Text>
+        {bar(data.budget ? Math.min(spent / data.budget, 1) : 0, spent > data.budget ? red : green)}
+        <View style={styles.metricRow}>
+          <Metric label="Income" value={money(income)} color={green} text={text} />
+          <View style={[styles.divider, { backgroundColor: c.soft }]} />
+          <Metric label="Spent" value={money(spent)} color={red} text={text} />
+        </View>
       </Tap>
-      <Tap style={card} onPress={() => open('payday')}>
+      <Tap style={[card, styles.payday]} onPress={() => open('payday')}>
         {data.payday ? (
           <>
-            {row('Next payday', `${wait} day${wait === 1 ? '' : 's'}`)}
-            {row('Left until then', money(remaining), remaining < 0 ? red : green)}
-            {row('Per day', money(Math.max(0, remaining) / (wait || 1)))}
+            <View style={s.between}>
+              <Text style={[text, { fontWeight: '700' }]}>Until payday</Text>
+              <Text style={{ color: green, fontWeight: '700' }}>In {wait} day{wait === 1 ? '' : 's'}</Text>
+            </View>
+            <Text style={[text, styles.secondary]}>Tap to update your payday</Text>
+            {row('Available until then', money(remaining), remaining < 0 ? red : green)}
+            {row('Daily guide', money(Math.max(0, remaining) / (wait || 1)))}
           </>
         ) : (
-          <Text style={text}>Tap to set your payday</Text>
+          <>
+            <Text style={[text, { fontWeight: '700' }]}>Plan around payday</Text>
+            <Text style={[text, styles.secondary]}>Add a payday to see your daily spending guide.</Text>
+          </>
         )}
       </Tap>
-      <View style={s.wrap}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickActions}>
         {chip('+ Expense', true, () => open('expense'))}
         {chip('+ Income', false, () => open('income'))}
-      </View>
+      </ScrollView>
       {(data.favorites || []).length > 0 && (
         <>
-          <Text style={text}>Favorites (tap to log, hold to remove)</Text>
-          <View style={s.wrap}>
+          <SectionHeading title="Quick entries" subtitle="Tap to add · hold to remove" text={text} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.favorites}>
             {data.favorites.map(f => (
               <Tap
                 key={f.id}
@@ -73,13 +93,13 @@ export function DashboardTab({
                 </Text>
               </Tap>
             ))}
-          </View>
+          </ScrollView>
         </>
       )}
-      <Text style={text}>Recent</Text>
+      <SectionHeading title="Recent activity" action="See all" onPress={onViewHistory} text={text} />
       {data.items.length === 0 ? (
         <View style={card}>
-          <Text style={[text, { opacity: 0.7 }]}>No transactions yet. Tap + Expense or + Income to get started.</Text>
+          <Text style={[text, styles.secondary]}>No transactions yet. Add your first expense or income above.</Text>
         </View>
       ) : (
         data.items.slice(0, 3).map(entry)
@@ -90,7 +110,7 @@ export function DashboardTab({
         if (bnpl.outstanding === 0 && subs.activeCount === 0) return null;
         return (
           <View style={card}>
-            <Text style={[text, { fontWeight: '700' }]}>Commitments</Text>
+            <Text style={[text, { fontWeight: '700' }]}>Upcoming commitments</Text>
             {bnpl.outstanding > 0 && row('BNPL outstanding', money(bnpl.outstanding), red)}
             {bnpl.monthlyObligation > 0 && row('BNPL due this month', money(bnpl.monthlyObligation))}
             {subs.activeCount > 0 && row(`Subscriptions (${subs.activeCount})`, `${money(subs.monthly)}/mo`)}
@@ -98,7 +118,7 @@ export function DashboardTab({
         );
       })()}
       <View style={card}>
-        <Text style={text}>Last 7 days</Text>
+        <Text style={[text, { fontWeight: '700' }]}>Last 7 days</Text>
         <View style={s.chart}>
           {days.map(d => (
             <View key={d.label} style={s.day}>
@@ -114,3 +134,41 @@ export function DashboardTab({
     </>
   );
 }
+
+function Metric({ label, value, color, text }) {
+  return (
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text style={[text, styles.secondary]}>{label}</Text>
+      <Text style={{ color, fontWeight: '700', fontSize: 16 }}>{value}</Text>
+    </View>
+  );
+}
+
+function SectionHeading({ title, subtitle, action, onPress, text }) {
+  return (
+    <View style={s.between}>
+      <View style={styles.sectionCopy}>
+        <Text style={[text, { fontSize: 16, fontWeight: '700' }]}>{title}</Text>
+        {subtitle && <Text style={[text, styles.secondary]}>{subtitle}</Text>}
+      </View>
+      {action && (
+        <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8}>
+          <Text style={{ color: '#2E92E4', fontWeight: '600' }}>{action}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const styles = {
+  welcome: { gap: 3, marginBottom: 2 },
+  secondary: { fontSize: 13, opacity: 0.68 },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.7, opacity: 0.65 },
+  hero: { gap: 7 },
+  payday: { gap: 8 },
+  metricRow: { flexDirection: 'row', alignItems: 'center', gap: 15, marginTop: 4 },
+  divider: { width: 1, height: 34 },
+  quickActions: { flexDirection: 'row', gap: 8 },
+  favorites: { flexDirection: 'row', gap: 8 },
+  sectionCopy: { gap: 2 },
+};
