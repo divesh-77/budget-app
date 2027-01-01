@@ -7,6 +7,8 @@ import { COLORS, THEMES } from './theme/theme';
 import { formatMoney, fromBaseCurrency, parseAmount, sumAmounts as sum, toBaseCurrency } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
 import { cancelBillReminder, scheduleBillReminder } from './services/notifications';
+import { recordBnplPayment } from './utils/bnpl';
+import { advanceBillingDate } from './utils/subscriptions';
 import { useBudgetData } from './hooks/useBudgetData';
 import { Slide, Tap } from './components/AnimatedUI';
 import { MotionProvider } from './components/MotionPreferences';
@@ -16,7 +18,7 @@ import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCa
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { EntryModal } from './components/EntryModal';
-import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory } from './utils/transactions';
+import { applyTransactionEdit, duplicateTransaction, filterAndSortTransactions, getDefaultExpenseCategory, resolveTransactionCategory } from './utils/transactions';
 import { applyCategoryChange } from './utils/categories';
 import { budgetStyles as s } from './styles/budgetStyles';
 import { DashboardTab } from './screens/DashboardTab';
@@ -37,6 +39,8 @@ export default function Budget({ tab }) {
   const [splitCat, setSplitCat] = useState(null);
   const [splitAmount, setSplitAmount] = useState('');
   const [fav, setFav] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('Cash');
+  const [manualCategorySelected, setManualCategorySelected] = useState(false);
   const [due, setDue] = useState(new Date());
   const [repeat, setRepeat] = useState('monthly');
   const [view, setView] = useState('Overview');
@@ -91,11 +95,18 @@ export default function Budget({ tab }) {
   const open = (kind, goal) => {
     setAmount('');
     setName('');
+    setCat(getDefaultExpenseCategory(CATS));
+    setSubcategory('');
     setNote('');
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
+    setPaymentMethod('Cash');
+    setManualCategorySelected(false);
     setMerchant('');
+    setEntryDate(new Date());
+    setDue(new Date());
+    setRepeat('monthly');
     setForm({ kind, goal });
   };
 
@@ -116,7 +127,9 @@ export default function Budget({ tab }) {
         ? getDefaultExpenseCategory(CATS)
         : transaction.category
     );
+    setManualCategorySelected(true);
     setNote(transaction.note || '');
+    setPaymentMethod(transaction.paymentMethod || 'Cash');
     setEntryDate(new Date(transaction.date));
     setFav(false);
     setSplitCat(null);
@@ -144,10 +157,17 @@ export default function Budget({ tab }) {
     setSelectedTransaction(null);
   };
   const saveCategories = change => save(applyCategoryChange(data, change));
+  const selectCategory = category => {
+    setCat(category);
+    setManualCategorySelected(true);
+  };
   const selectMerchant = selected => {
     const value = typeof selected === 'string' ? { name: selected } : selected;
     setMerchant(value.name);
-    if (value.category && CATS[value.category]) setCat(value.category);
+    if (value.category && CATS[value.category]) {
+      setCat(value.category);
+      setManualCategorySelected(true);
+    }
     if (value.subcategory) setSubcategory(value.subcategory);
   };
 
@@ -189,7 +209,14 @@ export default function Budget({ tab }) {
       if (!name.trim()) return Alert.alert('Enter a word to match');
       save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
     } else if (form.item) {
-      const category = kind === 'income' ? 'Income' : cat;
+      const category = resolveTransactionCategory({
+        type: kind,
+        selectedCategory: cat,
+        note,
+        rules: data.rules || [],
+        categories: CATS,
+        manualOverride: manualCategorySelected,
+      });
       const editedMerchant = kind === 'expense' ? merchant.trim() : (form.item.merchant || '');
       save({
         items: applyTransactionEdit(data.items, form.item.id, {
@@ -200,14 +227,21 @@ export default function Budget({ tab }) {
           note,
           date: entryDate.toISOString(),
           merchant: editedMerchant || null,
+          paymentMethod,
         }),
         ...(editedMerchant && { recentMerchants: [editedMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
       });
     } else {
-      const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
-      const category = kind === 'income' ? 'Income' : match ? match.category : cat;
+      const category = resolveTransactionCategory({
+        type: kind,
+        selectedCategory: cat,
+        note,
+        rules: data.rules || [],
+        categories: CATS,
+        manualOverride: manualCategorySelected,
+      });
       const transactionMerchant = kind === 'expense' ? merchant.trim() : '';
-      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null };
+      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null, paymentMethod };
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
@@ -216,7 +250,7 @@ export default function Budget({ tab }) {
       const favorites = data.favorites || [];
       save({
         items: [...added, ...data.items],
-        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null }] : favorites,
+        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null, paymentMethod }] : favorites,
         ...(transactionMerchant && { recentMerchants: [transactionMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== transactionMerchant.toLowerCase())].slice(0, 6) }),
       });
     }
@@ -289,6 +323,84 @@ export default function Budget({ tab }) {
       save({ bills: bills.filter(x => x.id !== b.id) });
     });
 
+  const logBnplPayment = (planId, amountLkr) => {
+    const plan = (data.bnplPlans || []).find(item => item.id === planId);
+    if (!plan) return Alert.alert('Plan not found', 'Refresh the Plan screen and try again.');
+    const outstanding = (plan.schedule || []).reduce(
+      (total, installment) => total + Math.max(0, installment.amount - installment.paidAmount),
+      0
+    );
+    if (!(amountLkr > 0) || amountLkr > outstanding) {
+      return Alert.alert('Check the payment amount', 'The payment must be positive and no more than the outstanding balance.');
+    }
+    const transaction = {
+      id: `bnpl-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      type: 'expense',
+      category: 'Buy Now, Pay Later',
+      subcategory: plan.provider,
+      merchant: plan.merchant || plan.provider,
+      amount: amountLkr,
+      note: `${plan.provider} installment payment`,
+      date: new Date().toISOString(),
+      paymentMethod: 'Cash',
+    };
+    save(current => ({
+      ...current,
+      bnplPlans: (current.bnplPlans || []).map(item =>
+        item.id === planId ? recordBnplPayment(item, 1, amountLkr) : item
+      ),
+      items: [transaction, ...(current.items || [])],
+    }));
+  };
+
+  const logSubscriptionPayment = subscriptionId => {
+    const subscription = (data.subscriptions || []).find(item => item.id === subscriptionId);
+    if (!subscription || subscription.status !== 'active') return;
+    const billingDate = new Date(subscription.nextBillingDate || Date.now());
+    if (!Number.isFinite(billingDate.getTime())) {
+      return Alert.alert('Invalid billing date', 'Edit this subscription and choose a valid next billing date.');
+    }
+    const billingDateIso = billingDate.toISOString();
+    const billingKey = `${subscription.id}|${billingDateIso}`;
+    if (data.items.some(item => item.subscriptionPaymentKey === billingKey)) {
+      return Alert.alert('Payment already logged', 'This billing period already has a recorded payment.');
+    }
+    let amountLkr;
+    try {
+      amountLkr = toBaseCurrency(subscription.amount, {
+        ...preferences,
+        defaultCurrency: subscription.currency,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return Alert.alert('Exchange rate required', error.message);
+    }
+    const transaction = {
+      id: `subscription-payment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      type: 'expense',
+      category: 'Subscriptions',
+      subcategory: subscription.group || 'Membership',
+      merchant: subscription.name,
+      amount: amountLkr,
+      note: `${subscription.name} subscription payment`,
+      date: new Date().toISOString(),
+      paymentMethod: 'Cash',
+      subscriptionPaymentKey: billingKey,
+    };
+    save(current => {
+      if ((current.items || []).some(item => item.subscriptionPaymentKey === billingKey)) return current;
+      return {
+        ...current,
+        items: [transaction, ...(current.items || [])],
+        subscriptions: (current.subscriptions || []).map(item =>
+          item.id === subscriptionId
+            ? { ...item, nextBillingDate: advanceBillingDate(item.nextBillingDate || billingDateIso, item.cycle, item.customDays) }
+            : item
+        ),
+      };
+    });
+  };
+
   const num = t => parseAmount(t) || 0;
   const lastDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const lastSpent = sum(data.items.filter(i => i.type === 'expense' && new Date(i.date).getMonth() === lastDate.getMonth() && new Date(i.date).getFullYear() === lastDate.getFullYear()));
@@ -344,7 +456,7 @@ export default function Budget({ tab }) {
             {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} chip={chip} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
             {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
-            {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
+            {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
             {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
           </Slide>
         </ScrollView>
@@ -368,7 +480,7 @@ export default function Budget({ tab }) {
           save={save}
         />
         {(tab === 'Home' || tab === 'History') && <View style={s.fab}>{chip('+ Add', true, () => open('expense'))}</View>}
-        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={setCat} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
+        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </SafeAreaView>
     </MotionProvider>
   );

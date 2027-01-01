@@ -1,11 +1,13 @@
-import { DEFAULT_EXCHANGE_RATES } from '../data/subscriptions.js';
-
-export function toLkrAmount(amount, currency = 'LKR', rates = DEFAULT_EXCHANGE_RATES) {
-  const rate = rates[currency] || 1;
-  return Math.round(Number(amount || 0) * rate * 100) / 100;
+export function toLkrAmount(amount, currency = 'LKR', rates = { LKR: 1 }) {
+  const rate = currency === 'LKR' ? 1 : Number(rates[currency]);
+  const value = Number(amount);
+  if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`A valid LKR exchange rate and amount are required for ${currency}.`);
+  }
+  return Math.round(value * rate * 100) / 100;
 }
 
-export function monthlyEquivalentLkr(sub, rates = DEFAULT_EXCHANGE_RATES) {
+export function monthlyEquivalentLkr(sub, rates = { LKR: 1 }) {
   if (sub.status !== 'active') return 0;
   const lkr = toLkrAmount(sub.amount, sub.currency, rates);
   switch (sub.cycle) {
@@ -25,33 +27,50 @@ export function monthlyEquivalentLkr(sub, rates = DEFAULT_EXCHANGE_RATES) {
   }
 }
 
-export function getSubscriptionProjections(subscriptions = [], rates = DEFAULT_EXCHANGE_RATES) {
-  const monthly = subscriptions.reduce(
-    (sum, sub) => sum + monthlyEquivalentLkr(sub, rates),
-    0
-  );
+export function getSubscriptionProjections(subscriptions = [], rates = { LKR: 1 }) {
+  let monthly = 0;
+  let unpricedCount = 0;
+  for (const sub of subscriptions) {
+    if (sub.status !== 'active') continue;
+    try {
+      monthly += monthlyEquivalentLkr(sub, rates);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      unpricedCount += 1;
+    }
+  }
   return {
     monthly: Math.round(monthly * 100) / 100,
     annual: Math.round(monthly * 12 * 100) / 100,
     activeCount: subscriptions.filter(s => s.status === 'active').length,
+    unpricedCount,
   };
 }
 
 export function advanceBillingDate(dateIso, cycle, customDays = 30) {
   const d = new Date(dateIso);
+  if (!Number.isFinite(d.getTime())) throw new RangeError('A valid billing date is required.');
   if (cycle === 'weekly') d.setDate(d.getDate() + 7);
-  else if (cycle === 'quarterly') d.setMonth(d.getMonth() + 3);
-  else if (cycle === 'yearly') d.setFullYear(d.getFullYear() + 1);
+  else if (cycle === 'quarterly') advanceMonths(d, 3);
+  else if (cycle === 'yearly') advanceMonths(d, 12);
   else if (cycle === 'custom') d.setDate(d.getDate() + Math.max(1, Number(customDays || 30)));
-  else d.setMonth(d.getMonth() + 1);
+  else advanceMonths(d, 1);
   return d.toISOString();
+}
+
+function advanceMonths(date, months) {
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + months);
+  const finalDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(day, finalDay));
 }
 
 export function generateDueSubscriptionTransactions(
   subscriptions = [],
   existingItems = [],
   now = new Date(),
-  rates = DEFAULT_EXCHANGE_RATES
+  rates = { LKR: 1 }
 ) {
   const addedItems = [];
   const existingKeys = new Set(

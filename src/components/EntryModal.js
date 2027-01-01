@@ -4,6 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { MerchantPicker } from './MerchantPicker';
 import { CategoryPicker } from './CategoryPicker';
+import { PaymentMethodPicker } from './PaymentMethodPicker';
 
 const FORM_TITLES = {
   payday: 'Your payday',
@@ -45,6 +46,8 @@ export function EntryModal({
   setSplitCat,
   splitAmount,
   setSplitAmount,
+  paymentMethod,
+  setPaymentMethod,
   repeat,
   setRepeat,
   due,
@@ -149,6 +152,7 @@ export function EntryModal({
           )}
           {(form?.kind === 'expense' || form?.kind === 'income') && (
             <>
+              <PaymentMethodPicker value={paymentMethod} onChange={setPaymentMethod} c={c} />
               <TextInput
                 style={[s.input, { backgroundColor: c.soft, color: c.text }]}
                 value={note}

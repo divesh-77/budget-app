@@ -27,7 +27,11 @@ export function createBnplPlan({
   const start = new Date(purchaseDate);
 
   const schedule = Array.from({ length: count }, (_, index) => {
-    const due = new Date(start.getFullYear(), start.getMonth() + index + 1, start.getDate());
+    const due = new Date(start);
+    due.setDate(1);
+    due.setMonth(start.getMonth() + index + 1);
+    const finalDayOfMonth = new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate();
+    due.setDate(Math.min(start.getDate(), finalDayOfMonth));
     const amountCents = baseCents + (index === count - 1 ? remainder : 0);
     return {
       index: index + 1,

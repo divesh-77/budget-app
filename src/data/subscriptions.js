@@ -41,13 +41,6 @@ export const SUBSCRIPTION_PRESETS = [
   { id: 'education', name: 'Educational Subscription', group: 'Local & Other', currency: 'LKR', icon: '🎓' },
 ];
 
-export const DEFAULT_EXCHANGE_RATES = {
-  LKR: 1,
-  USD: 300,
-  EUR: 325,
-  GBP: 380,
-};
-
 export function searchSubscriptionPresets(query) {
   const q = (query || '').trim().toLowerCase();
   if (!q) return SUBSCRIPTION_PRESETS;

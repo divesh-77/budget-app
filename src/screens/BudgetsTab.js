@@ -74,7 +74,7 @@ export function BudgetsTab({
               const merchants = getMerchantSpending(data.items).slice(0, 5);
               const transport = getTransportAnalytics(data.items, today);
               const bnpl = getBnplSummary(data.bnplPlans);
-              const subs = getSubscriptionProjections(data.subscriptions);
+              const subs = getSubscriptionProjections(data.subscriptions, data.preferences?.exchangeRates);
               return (
                 <>
                   {merchants.length > 0 && (
@@ -98,6 +98,7 @@ export function BudgetsTab({
                       <Text style={[text, { fontWeight: '700' }]}>Subscriptions</Text>
                       {row('Monthly projection', money(subs.monthly))}
                       {row('Annual projection', money(subs.annual))}
+                      {subs.unpricedCount > 0 && row('Needs a currency rate', String(subs.unpricedCount), red)}
                     </View>
                   )}
                   {bnpl.outstanding > 0 && (

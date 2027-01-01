@@ -1,5 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import { Tap } from '../components/AnimatedUI';
+import { CommitmentManager } from '../components/CommitmentManager';
+import { getBnplSummary } from '../utils/bnpl';
+import { getSubscriptionProjections } from '../utils/subscriptions';
 
 const FEATURES = [
   {
@@ -16,6 +19,16 @@ const FEATURES = [
     name: 'Debts',
     icon: '↘',
     description: 'Track what you still owe',
+  },
+  {
+    name: 'Subscriptions',
+    icon: '↻',
+    description: 'Review recurring memberships',
+  },
+  {
+    name: 'BNPL',
+    icon: '▣',
+    description: 'Track installment plans and payments',
   },
 ];
 
@@ -40,9 +53,17 @@ export function GoalsTab({
   open,
   confirmDelete,
   save,
+  preferences,
+  logSubscriptionPayment,
+  logBnplPayment,
 }) {
   const goals = data.goals || [];
   const debts = data.debts || [];
+  const bnplSummary = getBnplSummary(data.bnplPlans || []);
+  const subscriptionSummary = getSubscriptionProjections(
+    data.subscriptions || [],
+    preferences.exchangeRates
+  );
   const saved = goals.reduce((total, goal) => total + Number(goal.saved || 0), 0);
   const target = goals.reduce((total, goal) => total + Number(goal.target || 0), 0);
   const debtRemaining = debts.reduce((total, debt) => total + debt.total - debt.paid, 0);
@@ -62,8 +83,20 @@ export function GoalsTab({
               ? `${money(saved)} saved`
               : feature.name === 'Bills'
                 ? `${money(monthly + yearly / 12)} / month`
-                : `${money(debtRemaining)} remaining`}
-            count={feature.name === 'Goals' ? goals.length : feature.name === 'Bills' ? bills.length : debts.length}
+                : feature.name === 'Debts'
+                  ? `${money(debtRemaining)} remaining`
+                  : feature.name === 'Subscriptions'
+                    ? `${money(subscriptionSummary.monthly)} / month`
+                    : `${money(bnplSummary.outstanding)} outstanding`}
+            count={feature.name === 'Goals'
+              ? goals.length
+              : feature.name === 'Bills'
+                ? bills.length
+                : feature.name === 'Debts'
+                  ? debts.length
+                  : feature.name === 'Subscriptions'
+                    ? subscriptionSummary.activeCount
+                    : (data.bnplPlans || []).length}
             c={c}
             accent={accent}
             onPress={() => setView(feature.name)}
@@ -145,6 +178,19 @@ export function GoalsTab({
           ))}
           {debts.length > 0 && <Text style={[text, styles.hint]}>Tap a debt to record a payment.</Text>}
         </>
+      )}
+      {(view === 'Subscriptions' || view === 'BNPL') && (
+        <CommitmentManager
+          kind={view === 'BNPL' ? 'bnpl' : 'subscriptions'}
+          data={data}
+          c={c}
+          preferences={preferences}
+          money={money}
+          save={save}
+          confirmDelete={confirmDelete}
+          logSubscriptionPayment={logSubscriptionPayment}
+          logBnplPayment={logBnplPayment}
+        />
       )}
     </>
   );

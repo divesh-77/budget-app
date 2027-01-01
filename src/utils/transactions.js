@@ -71,6 +71,7 @@ export function buildEditedTransaction(existing, updates) {
     category: type === 'income' ? 'Income' : updates.category,
     subcategory: type === 'income' ? null : (updates.subcategory || null),
     ...(updates.merchant === undefined ? {} : { merchant: updates.merchant }),
+    ...(updates.paymentMethod === undefined ? {} : { paymentMethod: updates.paymentMethod }),
     amount: updates.amount,
     note: String(updates.note || '').trim(),
     date: updates.date,

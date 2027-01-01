@@ -16,6 +16,19 @@ test('createBnplPlan generates exact integer-cent schedule', () => {
   assert.equal(Math.round(sum * 100), 1000000);
 });
 
+test('createBnplPlan clamps monthly due dates to the last day of shorter months', () => {
+  const plan = createBnplPlan({
+    totalAmount: 9000,
+    installmentsCount: 3,
+    purchaseDate: '2027-01-31T12:00:00.000Z',
+  });
+
+  assert.deepEqual(
+    plan.schedule.map(item => new Date(item.dueDate).toISOString().slice(0, 10)),
+    ['2027-02-28', '2027-03-31', '2027-04-30']
+  );
+});
+
 test('recordBnplPayment handles partial and full payments', () => {
   const plan = createBnplPlan({
     merchant: 'ODEL',

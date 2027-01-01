@@ -88,12 +88,13 @@ test('applyTransactionEdit preserves id and prevents duplicate records when swit
 
 test('buildEditedTransaction trims note and keeps existing fields', () => {
   const edited = buildEditedTransaction(
-    { id: 'a1', type: 'expense', checked: true },
-    { type: 'expense', category: 'Bills', subcategory: 'CEB', amount: 4200, note: '  Jan bill  ', date: '2027-01-01T00:00:00.000Z' }
+    { id: 'a1', type: 'expense', checked: true, paymentMethod: 'Cash' },
+    { type: 'expense', category: 'Bills', subcategory: 'CEB', amount: 4200, note: '  Jan bill  ', date: '2027-01-01T00:00:00.000Z', paymentMethod: 'LankaQR' }
   );
   assert.equal(edited.id, 'a1');
   assert.equal(edited.checked, true);
   assert.equal(edited.note, 'Jan bill');
+  assert.equal(edited.paymentMethod, 'LankaQR');
 });
 
 test('merchant search finds transactions and edits preserve or update the merchant', () => {

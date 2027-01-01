@@ -25,6 +25,7 @@ export function TransactionDetails({ transaction, c, money, onClose, onEdit, onD
             <DetailRow label="Type" value={transaction.type === 'income' ? 'Income' : 'Expense'} c={c} />
             <DetailRow label="Category" value={transaction.category} c={c} />
             {transaction.merchant && <DetailRow label="Merchant" value={transaction.merchant} c={c} />}
+            {transaction.paymentMethod && <DetailRow label="Payment method" value={transaction.paymentMethod} c={c} />}
             <DetailRow label="Date" value={date.toLocaleDateString()} c={c} />
             <DetailRow label="Time" value={date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} c={c} />
             <DetailRow label="Note" value={transaction.note || 'No note'} c={c} />

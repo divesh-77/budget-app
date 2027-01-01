@@ -106,7 +106,7 @@ export function DashboardTab({
       )}
       {(() => {
         const bnpl = getBnplSummary(data.bnplPlans);
-        const subs = getSubscriptionProjections(data.subscriptions);
+        const subs = getSubscriptionProjections(data.subscriptions, data.preferences?.exchangeRates);
         if (bnpl.outstanding === 0 && subs.activeCount === 0) return null;
         return (
           <View style={card}>
@@ -114,6 +114,7 @@ export function DashboardTab({
             {bnpl.outstanding > 0 && row('BNPL outstanding', money(bnpl.outstanding), red)}
             {bnpl.monthlyObligation > 0 && row('BNPL due this month', money(bnpl.monthlyObligation))}
             {subs.activeCount > 0 && row(`Subscriptions (${subs.activeCount})`, `${money(subs.monthly)}/mo`)}
+            {subs.unpricedCount > 0 && row('Subscriptions need a currency rate', String(subs.unpricedCount), red)}
           </View>
         );
       })()}
