@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import Budget from '../../Budget';
 
 const PLAN_PAGES = {
+  recurring: 'Recurring',
   lending: 'Money owed',
   allowance: 'Allowance',
   goals: 'Goals',
