@@ -20,7 +20,6 @@ export const budgetStyles = StyleSheet.create({
     position: 'absolute',
     left: 20,
     right: 20,
-    bottom: 100,
     borderRadius: 18,
     padding: 12,
     flexDirection: 'row',

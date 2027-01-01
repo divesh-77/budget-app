@@ -1,3 +1,4 @@
+import { notice, restore } from './utils/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { router } from 'expo-router';
@@ -49,7 +50,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [merchant, setMerchant] = useState('');
   const [merchantDirectoryVisible, setMerchantDirectoryVisible] = useState(false);
-  const [deletedTransaction, setDeletedTransaction] = useState(null);
+  const [feedback, setFeedback] = useState(null);
   const [historyFilters, setHistoryFilters] = useState({
     search: '', category: 'All', type: 'All', startDate: '', endDate: '',
     minAmount: '', maxAmount: '', sort: 'newest',
@@ -67,10 +68,10 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   }, [appearance, setTheme]);
 
   useEffect(() => {
-    if (!deletedTransaction) return undefined;
-    const timeout = setTimeout(() => setDeletedTransaction(null), 5000);
+    if (!feedback) return undefined;
+    const timeout = setTimeout(() => setFeedback(null), Math.max(0, feedback.expires - Date.now()));
     return () => clearTimeout(timeout);
-  }, [deletedTransaction]);
+  }, [feedback]);
 
   useEffect(() => {
     if (!data || tab !== 'Home' || landingPageApplied.current) return;
@@ -150,20 +151,18 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
   const deleteTransaction = transaction => {
     confirmDelete(() => {
       const index = data.items.findIndex(item => item.id === transaction.id);
-      setDeletedTransaction({ item: transaction, index });
-      save({ items: data.items.filter(item => item.id !== transaction.id) });
+      setFeedback(notice('Transaction deleted', { item: transaction, index }));
+      save(current => ({ ...current, items: current.items.filter(item => item.id !== transaction.id) }));
       setSelectedTransaction(null);
     });
   };
   const undoDelete = () => {
-    if (!deletedTransaction) return;
-    const items = [...data.items];
-    items.splice(Math.max(0, deletedTransaction.index), 0, deletedTransaction.item);
-    save({ items });
-    setDeletedTransaction(null);
+    save(current => restore(current, feedback));
+    setFeedback(null);
   };
   const duplicateSelectedTransaction = transaction => {
     save({ items: [duplicateTransaction(transaction), ...data.items] });
+    setFeedback(notice('Transaction duplicated'));
     setSelectedTransaction(null);
   };
   const saveCategories = change => save(applyCategoryChange(data, change));
@@ -470,12 +469,6 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
             </Slide>
           </ScrollView>
         )}
-        {deletedTransaction && (
-          <View style={[s.undo, { backgroundColor: c.card }]}>
-            <Text style={text}>Transaction deleted</Text>
-            <SelectionChip label="Undo" selected onPress={undoDelete} selectedColor={BLUE} selectedTextColor={c.accentText} inactiveColor={c.soft} textStyle={text} />
-          </View>
-        )}
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />
         <TransactionDetails transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
         <MerchantDirectory
@@ -490,7 +483,7 @@ export default function Budget({ tab, page: routePage, view: routeView }) {
           save={save}
         />
         {(tab === 'Home' || tab === 'History') && (
-          <FloatingActionMenu c={c} snackbarVisible={Boolean(deletedTransaction)} onAction={kind => open(kind)} />
+          <FloatingActionMenu c={c} feedback={feedback} undo={undoDelete} onAction={kind => open(kind)} />
         )}
         <EntryModal key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </SafeAreaView>
