@@ -33,12 +33,16 @@ export function BudgetDataProvider({ children }) {
     };
   }, []);
 
-  const [persist] = useState(() => createWriter(
+  const writer = useRef(null);
+  const persist = useCallback(change => {
+    writer.current ??= createWriter(
     () => dataRef.current, saveBudgetData, next => {
       dataRef.current = next;
       setData(next);
     }
-  ));
+    );
+    return writer.current(change);
+  }, []);
   const save = useCallback(change => {
     persist(change).catch(error => {
       Alert.alert('Change not saved', error.message || 'Please try again.');
