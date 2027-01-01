@@ -1,3 +1,4 @@
+import {formatColomboDate,formatColomboTime} from '../utils/financial';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -31,8 +32,8 @@ export function TransactionDetails({ accountName,hidden,transaction, c, money, o
             <DetailRow label="Category" value={transaction.category} c={c} />
             {transaction.merchant && <DetailRow label="Merchant" value={transaction.merchant} c={c} />}
             {transaction.paymentMethod && <DetailRow label="Payment method" value={transaction.paymentMethod} c={c} />}
-            <DetailRow label="Date" value={date.toLocaleDateString()} c={c} />
-            <DetailRow label="Time" value={date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} c={c} />
+            <DetailRow label="Date" value={formatColomboDate(date)} c={c} />
+            <DetailRow label="Time" value={formatColomboTime(date)} c={c} />
             <DetailRow label="Note" value={transaction.note || 'No note'} c={c} />
           </View>
           <ActionButton label="Edit transaction" color={c.accent} c={c} onPress={onEdit} />

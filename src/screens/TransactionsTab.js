@@ -1,6 +1,10 @@
+import {router,useLocalSearchParams} from 'expo-router';
+import {HistoryRow} from '../components/HistoryRow';
+import {HistoryDate} from '../components/HistoryDate';
+import {formatColomboDate} from '../utils/financial';
 import { PressButton as Pressable, MotionModal as Modal } from '../components/AnimatedUI';
 import {RateSource} from '../components/RateSource';
-import { useState } from 'react';
+import { useState,useEffect,useMemo } from 'react';
 import { Alert, SectionList, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -9,7 +13,7 @@ import { groupCategories } from '../utils/categories';
 import { groupTransactionsByDate } from '../utils/transactions';
 
 const DEFAULT_FILTERS = {
-  search: '',
+  accountId:'all',merchant:'All',search: '',
   category: 'All',
   type: 'All',
   startDate: '',
@@ -33,7 +37,7 @@ export function TransactionsTab({deleteTransaction,
   red,
   chip,
   row,
-  entry,
+  openTransaction,editTransaction,duplicateSelectedTransaction,
   save,
   onBrowseMerchants,
   currencyCode,
@@ -41,7 +45,18 @@ export function TransactionsTab({deleteTransaction,
   const [filtersVisible, setFiltersVisible] = useState(false);
   const [draftFilters, setDraftFilters] = useState(historyFilters);
   const [duplicatesExpanded, setDuplicatesExpanded] = useState(false);
+  const {transactionId}=useLocalSearchParams();
+  useEffect(()=>{
+    if(!transactionId)return;
+    const item=data.items.find(i=>String(i.id)===transactionId);
+    router.setParams({transactionId:''});
+    if(item)openTransaction(item);
+  },[transactionId,data.items,openTransaction]);
+  const accounts=useMemo(()=>new Map(data.accounts.map(a=>[a.id,a.name])),[data.accounts]);
+  const merchants=useMemo(()=>[...new Set(data.items.map(i=>i.merchant).filter(Boolean))].sort(),[data.items]);
   const activeFilterCount = [
+    historyFilters.accountId!=='all',
+    historyFilters.merchant!=='All',
     historyFilters.category !== 'All',
     historyFilters.startDate,
     historyFilters.endDate,
@@ -90,14 +105,16 @@ export function TransactionsTab({deleteTransaction,
     lowest: 'Lowest amount',
   }[historyFilters.sort];
   const activeFilterSummary = [
+    accounts.get(historyFilters.accountId),
+    historyFilters.merchant!=='All'&&historyFilters.merchant,
     historyFilters.category !== 'All' && historyFilters.category,
     (historyFilters.startDate || historyFilters.endDate)
       && `${historyFilters.startDate || '…'} – ${historyFilters.endDate || '…'}`,
-    (historyFilters.minAmount || historyFilters.maxAmount)
+    data.preferences.amountsVisible!==false && (historyFilters.minAmount || historyFilters.maxAmount)
       && `${historyFilters.minAmount || '…'} – ${historyFilters.maxAmount || '…'} ${currencyCode}`,
   ].filter(Boolean).join('  ·  ');
 
-  const sections = groupTransactionsByDate(filteredTransactions);
+  const sections = useMemo(()=>groupTransactionsByDate(filteredTransactions),[filteredTransactions]);
   const listHeader = (
     <View style={{ gap: 12 }}>
       <View style={s.between}>
@@ -106,6 +123,10 @@ export function TransactionsTab({deleteTransaction,
           <Text style={[text, styles.secondary]}>{filteredTransactions.length} transaction{filteredTransactions.length === 1 ? '' : 's'} · {sortedLabel}</Text>
         </View>
         {chip('Merchants', false, onBrowseMerchants)}
+      </View>
+      <View style={s.wrap}>
+        {chip('Calendar',false,()=>router.push('/calendar'))}
+        {chip('Monthly recap',false,()=>router.push('/recap'))}
       </View>
       <View style={[s.between, { gap: 8 }]}>
         <TextInput
@@ -122,7 +143,7 @@ export function TransactionsTab({deleteTransaction,
           </Pressable>
         )}
       </View>
-      <View style={s.between}>
+      <View style={s.wrap}>
         <View style={s.wrap}>
           {['All', 'expense', 'income'].map(type =>
             chip(
@@ -146,10 +167,10 @@ export function TransactionsTab({deleteTransaction,
           </View>
           {duplicatesExpanded && duplicates.map(item => (
             <View key={`duplicate-${item.id}`} style={styles.duplicateCard}>
-              {row(`${item.category} · ${new Date(item.date).toLocaleDateString()}`, money(item.amount), red)}
+              {row(`${item.category} · ${formatColomboDate(item.date)}`, money(item.amount), red)}
               <View style={s.wrap}>
                 {chip('Keep both', false, () =>
-                  save({ items: data.items.map(transaction => (transaction.id === item.id ? { ...transaction, checked: true } : transaction)) })
+                  save(d=>({...d,items:d.items.map(t=>t.id===item.id?{...t,checked:true}:t)}))
                 )}
                 {chip('Delete copy', true, () =>
                   deleteTransaction(item)
@@ -167,11 +188,15 @@ export function TransactionsTab({deleteTransaction,
       <SectionList
         ListFooterComponent={data.preferences.automatic ? <RateSource c={c}/> : null}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 160, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 160 }}
         sections={sections}
         extraData={data}
         keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => entry(item)}
+        renderItem={({ item,index,section }) => (
+          <HistoryRow item={item} first={index===0} last={index===section.data.length-1} c={c} money={money}
+            compact={data.preferences.transactionLayout==='compact'} account={accounts.get(item.accountId)} icon={cats[item.category]?.icon}
+            open={openTransaction} edit={editTransaction} duplicate={duplicateSelectedTransaction} remove={deleteTransaction}/>
+        )}
         renderSectionHeader={({ section }) => (
           <View style={[styles.dayHeader, { backgroundColor: c.bg }]}>
             <Text style={{ color: c.text, fontWeight: '700' }}>{section.title}</Text>
@@ -180,7 +205,7 @@ export function TransactionsTab({deleteTransaction,
             </Text>
           </View>
         )}
-        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+
         ListHeaderComponent={listHeader}
         ListEmptyComponent={(
           <View style={[card, { marginTop: 8 }]}>
@@ -207,11 +232,21 @@ export function TransactionsTab({deleteTransaction,
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filterContent}>
             <View style={s.between}>
-              <Text style={[text, styles.filterTitle]}>Category</Text>
+              <Text style={[text, styles.filterTitle]}>Account</Text>
               <Pressable accessibilityRole="button" onPress={clearDraftFilters}>
                 <Text style={{ color: c.accent, fontWeight: '600' }}>Clear all</Text>
               </Pressable>
             </View>
+            <View style={s.wrap}>
+              {chip('All accounts',draftFilters.accountId==='all',()=>updateDraftFilter('accountId','all'))}
+              {data.accounts.map(a=><View key={a.id}>{chip(a.name,draftFilters.accountId===a.id,()=>updateDraftFilter('accountId',a.id))}</View>)}
+            </View>
+            <Text style={[text,styles.filterTitle]}>Merchant</Text>
+            <ScrollView horizontal contentContainerStyle={{gap:8}}>
+              {chip('All merchants',draftFilters.merchant==='All',()=>updateDraftFilter('merchant','All'))}
+              {merchants.map(name=>chip(name,draftFilters.merchant===name,()=>updateDraftFilter('merchant',name)))}
+            </ScrollView>
+            <Text style={[text,styles.filterTitle]}>Category</Text>
             <View style={s.wrap}>
               {chip('All categories', draftFilters.category === 'All', () => updateDraftFilter('category', 'All'))}
             </View>
@@ -227,24 +262,8 @@ export function TransactionsTab({deleteTransaction,
             ))}
             <View style={styles.filterGroup}>
               <Text style={[text, styles.filterTitle]}>Date range</Text>
-              <View style={s.wrap}>
-                <TextInput
-                  accessibilityLabel="Start date"
-                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
-                  value={draftFilters.startDate}
-                  onChangeText={value => updateDraftFilter('startDate', value)}
-                  placeholder="Start · YYYY-MM-DD"
-                  placeholderTextColor={c.muted}
-                />
-                <TextInput
-                  accessibilityLabel="End date"
-                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
-                  value={draftFilters.endDate}
-                  onChangeText={value => updateDraftFilter('endDate', value)}
-                  placeholder="End · YYYY-MM-DD"
-                  placeholderTextColor={c.muted}
-                />
-              </View>
+              <HistoryDate c={c} label="Start" value={draftFilters.startDate} change={value=>updateDraftFilter('startDate',value)}/>
+              <HistoryDate c={c} label="End" value={draftFilters.endDate} change={value=>updateDraftFilter('endDate',value)}/>
             </View>
             <View style={styles.filterGroup}>
               <Text style={[text, styles.filterTitle]}>Amount range · {currencyCode}</Text>
@@ -297,7 +316,7 @@ const styles = {
   duplicateNotice: { gap: 12 },
   duplicateCard: { gap: 8 },
   emptyTitle: { fontWeight: '700', marginBottom: 4 },
-  dayHeader: { minHeight: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 7 },
+  dayHeader: { minHeight: 46, flexWrap:'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 7 },
   filterScreen: { flex: 1 },
   filterHeader: { minHeight: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20 },
   filterContent: { padding: 20, paddingBottom: 48, gap: 15 },
