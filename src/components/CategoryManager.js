@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { categorySpending, subcategorySpending } from '../utils/categories';
+import { categorySpending, groupCategories, subcategorySpending } from '../utils/categories';
 import { MotionPressable, Slide } from './AnimatedUI';
 
 const ICONS = ['🍲', '🛺', '🧾', '🛒', '🎲', '🗂️', '🏷️', '☕', '🏠', '✈️', '❤️', '🎓'];
@@ -16,6 +16,7 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
   const [subcategories, setSubcategories] = useState([]);
   const [subcategory, setSubcategory] = useState('');
   const [reassignTo, setReassignTo] = useState('');
+  const [expandedGroup, setExpandedGroup] = useState('Everyday');
 
   const close = () => {
     setEditing(null);
@@ -107,23 +108,35 @@ export function CategoryManager({ visible, data, c, money, onClose, onSave }) {
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 64 }}>
           <Slide key={editing || 'category-list'}>
-          {!editing && Object.entries(categories).map(([key, value]) => {
-            const spending = categorySpending(data.items || [], key);
-            return (
-              <MotionPressable key={key} onPress={() => openEdit(key, value)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{value.icon || '🏷️'}  {key}</Text>
-                  <Text style={{ color: c.text, fontWeight: '700' }}>{money(spending)}</Text>
-                </View>
-                {value.budget > 0 && (
-                  <Text style={{ color: c.text, opacity: 0.65 }}>{money(spending)} of {money(value.budget)} budget</Text>
-                )}
-                {(value.subcategories || []).length > 0 && (
-                  <Text style={{ color: c.text, opacity: 0.65 }}>{value.subcategories.join(' · ')}</Text>
-                )}
+          {!editing && groupCategories(categories).map(group => (
+            <View key={group.title} style={{ gap: 8 }}>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: expandedGroup === group.title }}
+                onPress={() => setExpandedGroup(current => current === group.title ? null : group.title)}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 6 }}>
+                <Text style={{ color: c.text, fontSize: 14, fontWeight: '700' }}>{group.title}  ·  {group.categories.length}</Text>
+                <Text style={{ color: c.text, fontSize: 18 }}>{expandedGroup === group.title ? '−' : '+'}</Text>
               </MotionPressable>
-            );
-          })}
+              {expandedGroup === group.title && group.categories.map(([key, value]) => {
+                const spending = categorySpending(data.items || [], key);
+                return (
+                  <MotionPressable key={key} onPress={() => openEdit(key, value)} style={{ backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 8 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{value.icon || '🏷️'}  {key}</Text>
+                      <Text style={{ color: c.text, fontWeight: '700' }}>{money(spending)}</Text>
+                    </View>
+                    {value.budget > 0 && (
+                      <Text style={{ color: c.text, opacity: 0.65 }}>{money(spending)} of {money(value.budget)} budget</Text>
+                    )}
+                    {(value.subcategories || []).length > 0 && (
+                      <Text style={{ color: c.text, opacity: 0.65 }}>{value.subcategories.join(' · ')}</Text>
+                    )}
+                  </MotionPressable>
+                );
+              })}
+            </View>
+          ))}
 
           {editing !== null && (
             <View style={{ backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 14 }}>

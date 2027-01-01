@@ -1,3 +1,30 @@
+const CATEGORY_GROUPS = [
+  ['Everyday', ['Food', 'Groceries', 'Bakery & Short Eats', 'Shopping', 'Entertainment']],
+  ['Home & bills', ['Bills', 'Electricity', 'Water', 'Cooking Gas', 'Mobile Reloads', 'Internet & Broadband', 'Rent & Housing', 'Family Expenses']],
+  ['Transport', ['Transport', 'Three-Wheelers', 'Fuel', 'Vehicle Maintenance']],
+  ['Health & life', ['Healthcare & Pharmacy', 'Tuition & Education', 'Religious & Charitable', 'Gifts & Celebrations']],
+  ['Financial commitments', ['Insurance', 'Loan Repayments', 'Subscriptions', 'Buy Now, Pay Later', 'Bank Charges']],
+  ['Other & custom', ['Other']],
+];
+
+export function groupCategories(categories) {
+  const entries = Object.entries(categories || {});
+  const knownNames = new Set(CATEGORY_GROUPS.flatMap(([, names]) => names));
+  const groups = CATEGORY_GROUPS.map(([title, names]) => ({
+    title,
+    categories: entries.filter(([name]) => names.includes(name)),
+  })).filter(group => group.categories.length > 0);
+  const customCategories = entries.filter(([name]) => !knownNames.has(name));
+
+  if (customCategories.length > 0) {
+    const otherGroup = groups.find(group => group.title === 'Other & custom');
+    if (otherGroup) otherGroup.categories.push(...customCategories);
+    else groups.push({ title: 'Other & custom', categories: customCategories });
+  }
+
+  return groups;
+}
+
 export function categoryList(data) {
   return data.categories || {};
 }

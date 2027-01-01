@@ -1,6 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCategoryChange } from '../src/utils/categories.js';
+import { applyCategoryChange, groupCategories } from '../src/utils/categories.js';
+
+test('groupCategories keeps built-in and custom categories visible exactly once', () => {
+  const categories = {
+    Food: { name: 'Food' },
+    Transport: { name: 'Transport' },
+    Other: { name: 'Other' },
+    'My custom category': { name: 'My custom category' },
+  };
+  const groups = groupCategories(categories);
+  const groupedNames = groups.flatMap(group => group.categories.map(([name]) => name));
+
+  assert.deepEqual(groupedNames.sort(), Object.keys(categories).sort());
+  assert.equal(groups.find(group => group.title === 'Transport').categories[0][0], 'Transport');
+  assert.deepEqual(
+    groups.find(group => group.title === 'Other & custom').categories.map(([name]) => name),
+    ['Other', 'My custom category']
+  );
+});
 
 test('applyCategoryChange updates items, rules, favorites, and limits on rename', () => {
   const data = {

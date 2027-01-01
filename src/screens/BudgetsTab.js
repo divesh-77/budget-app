@@ -1,4 +1,5 @@
-import { Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/AnimatedUI';
 import { sumAmounts as sum } from '../utils/financial';
 import { budgetStyles as s } from '../styles/budgetStyles';
@@ -6,6 +7,7 @@ import { getMerchantSpending } from '../data/merchants';
 import { getTransportAnalytics } from '../utils/transport';
 import { getBnplSummary } from '../utils/bnpl';
 import { getSubscriptionProjections } from '../utils/subscriptions';
+import { groupCategories } from '../utils/categories';
 
 export function BudgetsTab({
   data,
@@ -41,6 +43,8 @@ export function BudgetsTab({
   bar,
   open,
 }) {
+  const [expandedCategoryGroup, setExpandedCategoryGroup] = useState('Everyday');
+
   return (
     <>
       <View style={s.wrap}>
@@ -156,17 +160,31 @@ export function BudgetsTab({
       )}
       {page === 'Limits' && (
         <>
-          {Object.entries(cats).map(([k, category]) => {
-            const total = sum(expenses.filter(i => i.category === k));
-            const limit = category.budget || data.limits?.[k] || 0;
-            const color = category.color || '#94A3B8';
-            return (
-              <Tap key={k} style={card} onPress={() => open('limit', k)}>
-                {row(`${icons[k]}  ${k}`, limit ? `${money(total)} / ${money(limit)}` : 'Set limit')}
-                {bar(limit ? total / limit : 0, limit && total > limit ? red : color)}
-              </Tap>
-            );
-          })}
+          {groupCategories(cats).map(group => (
+            <View key={group.title} style={s.group}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: expandedCategoryGroup === group.title }}
+                onPress={() => setExpandedCategoryGroup(current => current === group.title ? null : group.title)}
+                style={[s.between, { paddingVertical: 4 }]}>
+                <Text style={[text, { fontSize: 14, fontWeight: '700', opacity: 0.72 }]}>
+                  {group.title}  ·  {group.categories.length}
+                </Text>
+                <Text style={[text, { fontSize: 18 }]}>{expandedCategoryGroup === group.title ? '−' : '+'}</Text>
+              </Pressable>
+              {expandedCategoryGroup === group.title && group.categories.map(([k, category]) => {
+                const total = sum(expenses.filter(i => i.category === k));
+                const limit = category.budget || data.limits?.[k] || 0;
+                const color = category.color || '#94A3B8';
+                return (
+                  <Tap key={k} style={card} onPress={() => open('limit', k)}>
+                    {row(`${icons[k]}  ${k}`, limit ? `${money(total)} / ${money(limit)}` : 'Set limit')}
+                    {bar(limit ? total / limit : 0, limit && total > limit ? red : color)}
+                  </Tap>
+                );
+              })}
+            </View>
+          ))}
           <View style={card}>
             <Text style={text}>50/30/20 plan</Text>
             {rule.map(([label, value, share]) => (
