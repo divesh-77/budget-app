@@ -15,6 +15,7 @@ import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCa
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
 import { duplicateTransaction, filterAndSortTransactions } from './utils/transactions';
+import { applyCategoryChange } from './utils/categories';
 
 const GREEN = COLORS.green;
 const RED = COLORS.red;
@@ -111,18 +112,7 @@ export default function Budget({ tab }) {
     setSelectedTransaction(null);
   };
   const saveCategories = change => {
-    let items = data.items;
-    if (change.renamedCategory) {
-      items = items.map(item => item.category === change.renamedCategory.from
-        ? { ...item, category: change.renamedCategory.to }
-        : item);
-    }
-    if (change.deletedCategory) {
-      items = items.map(item => item.category === change.deletedCategory.from
-        ? { ...item, category: change.deletedCategory.to }
-        : item);
-    }
-    save({ categories: change.categories, items });
+    save(applyCategoryChange(data, change));
   };
   const confirmDelete = action =>
     Alert.alert('Delete this?', '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: action }]);
