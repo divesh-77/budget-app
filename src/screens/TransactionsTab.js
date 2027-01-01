@@ -17,14 +17,19 @@ export function TransactionsTab({
   row,
   entry,
   save,
+  onBrowseMerchants,
 }) {
   return (
     <>
+      <View style={s.between}>
+        <Text style={[text, { fontWeight: '700' }]}>Transactions</Text>
+        {chip('Merchants', false, onBrowseMerchants)}
+      </View>
       <TextInput
         style={[s.input, { backgroundColor: c.card, color: c.text }]}
         value={historyFilters.search}
         onChangeText={value => updateHistoryFilter('search', value)}
-        placeholder="Search category or note"
+        placeholder="Search merchant, category or note"
         placeholderTextColor="#888"
       />
       <View style={s.wrap}>

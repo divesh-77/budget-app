@@ -11,6 +11,7 @@ import { useBudgetData } from './hooks/useBudgetData';
 import { Slide, Tap } from './components/AnimatedUI';
 import { MotionProvider } from './components/MotionPreferences';
 import { Profile } from './components/Profile';
+import { MerchantDirectory } from './components/MerchantDirectory';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
 import { TransactionDetails } from './components/TransactionDetails';
 import { CategoryManager } from './components/CategoryManager';
@@ -47,6 +48,8 @@ export default function Budget({ tab }) {
   const [extra, setExtra] = useState('');
   const [entryDate, setEntryDate] = useState(new Date());
   const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [merchant, setMerchant] = useState('');
+  const [merchantDirectoryVisible, setMerchantDirectoryVisible] = useState(false);
   const [deletedTransaction, setDeletedTransaction] = useState(null);
   const [historyFilters, setHistoryFilters] = useState({
     search: '', category: 'All', type: 'All', startDate: '', endDate: '',
@@ -93,6 +96,7 @@ export default function Budget({ tab }) {
     setSplitCat(null);
     setSplitAmount('');
     setFav(false);
+    setMerchant('');
     setForm({ kind, goal });
   };
 
@@ -102,6 +106,7 @@ export default function Budget({ tab }) {
   const openTransaction = transaction => setSelectedTransaction(transaction);
   const editTransaction = transaction => {
     setSelectedTransaction(null);
+    setMerchant(transaction.merchant || '');
     setAmount(String(Math.round(fromBaseCurrency(
       transaction.amount,
       data.preferences?.defaultCurrency,
@@ -140,6 +145,12 @@ export default function Budget({ tab }) {
     setSelectedTransaction(null);
   };
   const saveCategories = change => save(applyCategoryChange(data, change));
+  const selectMerchant = selected => {
+    const value = typeof selected === 'string' ? { name: selected } : selected;
+    setMerchant(value.name);
+    if (value.category && CATS[value.category]) setCat(value.category);
+    if (value.subcategory) setSubcategory(value.subcategory);
+  };
 
   const submit = async () => {
     const enteredAmount = parseAmount(amount);
@@ -180,6 +191,7 @@ export default function Budget({ tab }) {
       save({ rules: [...(data.rules || []), { id, word: name.trim().toLowerCase(), category: cat }] });
     } else if (form.item) {
       const category = kind === 'income' ? 'Income' : cat;
+      const editedMerchant = kind === 'expense' ? merchant.trim() : (form.item.merchant || '');
       save({
         items: applyTransactionEdit(data.items, form.item.id, {
           type: kind,
@@ -188,12 +200,15 @@ export default function Budget({ tab }) {
           amount: value,
           note,
           date: entryDate.toISOString(),
+          merchant: editedMerchant || null,
         }),
+        ...(editedMerchant && { recentMerchants: [editedMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== editedMerchant.toLowerCase())].slice(0, 6) }),
       });
     } else {
       const match = (data.rules || []).find(r => note.toLowerCase().includes(r.word));
       const category = kind === 'income' ? 'Income' : match ? match.category : cat;
-      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString() };
+      const transactionMerchant = kind === 'expense' ? merchant.trim() : '';
+      const base = { type: kind, note: note.trim(), subcategory: subcategory || null, date: entryDate.toISOString(), merchant: transactionMerchant || null };
       const enteredPart = kind === 'expense' && splitCat ? Number(splitAmount.replace(/,/g, '')) : 0;
       if (splitCat && kind === 'expense' && !(enteredPart > 0 && enteredPart < enteredAmount)) return Alert.alert('The split amount must be above 0 and less than the total');
       const part = enteredPart ? toBaseCurrency(enteredPart, preferences) : 0;
@@ -202,7 +217,8 @@ export default function Budget({ tab }) {
       const favorites = data.favorites || [];
       save({
         items: [...added, ...data.items],
-        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim() }] : favorites,
+        favorites: fav ? [...favorites, { id, type: kind, category, amount: value, note: note.trim(), merchant: transactionMerchant || null }] : favorites,
+        ...(transactionMerchant && { recentMerchants: [transactionMerchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== transactionMerchant.toLowerCase())].slice(0, 6) }),
       });
     }
     setForm(null);
@@ -224,7 +240,25 @@ export default function Budget({ tab }) {
 
   const logFavorite = f => {
     const item = { ...f, id: Date.now().toString(), date: new Date().toISOString() };
-    save({ items: [item, ...data.items] });
+    save({
+      items: [item, ...data.items],
+      ...(item.merchant && { recentMerchants: [item.merchant, ...(data.recentMerchants || []).filter(name => name.toLowerCase() !== item.merchant.toLowerCase())].slice(0, 6) }),
+    });
+  };
+
+  const addCustomMerchant = name => {
+    const exists = (data.customMerchants || []).some(item => item.name.toLowerCase() === name.toLowerCase());
+    if (exists) return;
+    const custom = {
+      id: `custom-${Date.now()}`,
+      name,
+      group: 'Custom',
+      category: cat,
+      subcategory: subcategory || null,
+      icon: '🏪',
+      aliases: [],
+    };
+    save({ customMerchants: [...(data.customMerchants || []), custom] });
   };
 
   const duplicates = getDuplicateTransactions(data.items);
@@ -304,7 +338,7 @@ export default function Budget({ tab }) {
         <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
           <Slide key={tab}>
             {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} chip={chip} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} />}
-            {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} />}
+            {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
             {tab === 'Goals' && <GoalsTab data={data} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
             {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
@@ -318,8 +352,19 @@ export default function Budget({ tab }) {
         )}
         <CategoryManager visible={categoryManagerVisible} data={{ ...data, categories: CATS }} c={c} money={money} onClose={() => setCategoryManagerVisible(false)} onSave={change => { saveCategories(change); setCategoryManagerVisible(false); }} />
         <TransactionDetails transaction={selectedTransaction} c={c} money={money} onClose={() => setSelectedTransaction(null)} onEdit={() => editTransaction(selectedTransaction)} onDuplicate={() => duplicateSelectedTransaction(selectedTransaction)} onDelete={() => deleteTransaction(selectedTransaction)} />
+        <MerchantDirectory
+          visible={merchantDirectoryVisible}
+          data={data}
+          c={c}
+          money={money}
+          accent={BLUE}
+          onClose={() => setMerchantDirectoryVisible(false)}
+          onSelectMerchant={form?.kind === 'expense' ? selectMerchant : undefined}
+          onOpenTransaction={openTransaction}
+          save={save}
+        />
         {(tab === 'Home' || tab === 'History') && <View style={s.fab}>{chip('+ Add', true, () => open('expense'))}</View>}
-        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={setCat} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} />
+        <EntryModal form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={setCat} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </SafeAreaView>
     </MotionProvider>
   );

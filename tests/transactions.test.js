@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   applyTransactionEdit,
   buildEditedTransaction,
+  filterAndSortTransactions,
   getDefaultExpenseCategory,
   resolveTransactionCategory,
 } from '../src/utils/transactions.js';
@@ -93,4 +94,30 @@ test('buildEditedTransaction trims note and keeps existing fields', () => {
   assert.equal(edited.id, 'a1');
   assert.equal(edited.checked, true);
   assert.equal(edited.note, 'Jan bill');
+});
+
+test('merchant search finds transactions and edits preserve or update the merchant', () => {
+  const transaction = {
+    id: 'tx-3',
+    type: 'expense',
+    category: 'Groceries',
+    amount: 950,
+    note: 'Weekly shop',
+    merchant: 'Keells',
+    date: '2027-01-01T10:00:00.000Z',
+  };
+  const filters = {
+    search: 'keells',
+    category: 'All',
+    type: 'All',
+    startDate: '',
+    endDate: '',
+    minAmount: '',
+    maxAmount: '',
+    sort: 'newest',
+  };
+
+  assert.deepEqual(filterAndSortTransactions([transaction], filters), [transaction]);
+  assert.equal(buildEditedTransaction(transaction, { amount: 1000, note: 'Updated' }).merchant, 'Keells');
+  assert.equal(buildEditedTransaction(transaction, { amount: 1000, note: 'Updated', merchant: 'Cargills' }).merchant, 'Cargills');
 });

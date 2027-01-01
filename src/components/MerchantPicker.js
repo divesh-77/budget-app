@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { MotionPressable } from './AnimatedUI';
 import { searchMerchants } from '../data/merchants';
 
@@ -12,6 +12,7 @@ export function MerchantPicker({
   recentMerchants = [],
   favoriteMerchants = [],
   onAddCustomMerchant,
+  onBrowse,
 }) {
   const [query, setQuery] = useState('');
   const results = searchMerchants(query, customMerchants).slice(0, 12);
@@ -94,6 +95,11 @@ export function MerchantPicker({
           </MotionPressable>
         )}
       </ScrollView>
+      {onBrowse && (
+        <Pressable accessibilityRole="button" onPress={onBrowse} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+          <Text style={{ color: '#2E92E4', fontWeight: '600' }}>Browse all merchants  ›</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

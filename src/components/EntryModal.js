@@ -1,6 +1,7 @@
 import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';
+import { MerchantPicker } from './MerchantPicker';
 
 const FORM_TITLES = {
   payday: 'Your payday',
@@ -48,6 +49,13 @@ export function EntryModal({
   setDue,
   chip,
   submit,
+  merchant,
+  onSelectMerchant,
+  customMerchants,
+  recentMerchants,
+  favoriteMerchants,
+  onAddCustomMerchant,
+  onBrowseMerchants,
 }) {
   return (
     <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
@@ -81,6 +89,22 @@ export function EntryModal({
                   )
                 )}
               </View>
+            </>
+          )}
+          {form?.kind === 'expense' && (
+            <>
+              <Text style={text}>Merchant</Text>
+              <MerchantPicker
+                c={c}
+                text={text}
+                selectedMerchant={merchant}
+                onSelect={onSelectMerchant}
+                customMerchants={customMerchants}
+                recentMerchants={recentMerchants}
+                favoriteMerchants={favoriteMerchants}
+                onAddCustomMerchant={onAddCustomMerchant}
+                onBrowse={onBrowseMerchants}
+              />
             </>
           )}
           {['goal', 'bill', 'debt'].includes(form?.kind) && (

@@ -9,7 +9,8 @@ export function filterAndSortTransactions(items, filters) {
     const date = new Date(item.date);
     const category = String(item.category || '').toLowerCase();
     const note = String(item.note || '').toLowerCase();
-    if (search && !category.includes(search) && !note.includes(search)) return false;
+    const merchant = String(item.merchant || '').toLowerCase();
+    if (search && !category.includes(search) && !note.includes(search) && !merchant.includes(search)) return false;
     if (filters.category && filters.category !== 'All' && item.category !== filters.category) return false;
     if (filters.type && filters.type !== 'All' && item.type !== filters.type) return false;
     if (start && date < start) return false;
@@ -69,6 +70,7 @@ export function buildEditedTransaction(existing, updates) {
     type,
     category: type === 'income' ? 'Income' : updates.category,
     subcategory: type === 'income' ? null : (updates.subcategory || null),
+    ...(updates.merchant === undefined ? {} : { merchant: updates.merchant }),
     amount: updates.amount,
     note: String(updates.note || '').trim(),
     date: updates.date,
