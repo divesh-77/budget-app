@@ -1,3 +1,4 @@
+import {LoanManager} from '../components/LoanManager';
 import {AllowanceManager} from '../components/AllowanceOverview';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -107,6 +108,7 @@ export function GoalsTab(props) {
           />
         ))}
         <PlanFeatureCard feature={{name:'Allowance',description:'Expected and received funds',icon:'◷'}} count={data.allowances?.length||0} c={c} accent={accent} onPress={()=>router.push('/goals/allowance')}/>
+        <PlanFeatureCard feature={{name:'Money owed',description:'Loans, shared bills and repayments',icon:'⇄'}} count={data.loans?.length||0} c={c} accent={accent} onPress={()=>router.push('/goals/lending')}/>
         {goals.length > 0 && (
           <View style={card}>
             {row('Goal progress', `${money(saved)} / ${money(target)}`)}
@@ -130,6 +132,7 @@ export function GoalsTab(props) {
         <View style={{ width: 48 }} />
       </View>
       {view === 'Allowance' && <AllowanceManager {...{data,c,money}}/>}
+      {view === 'Money owed' && <LoanManager {...{data,c,money}}/>}
       {view === 'Goals' && (
         <>
           {chip('+ New goal', true, () => open('goal'))}
