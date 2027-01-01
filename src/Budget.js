@@ -81,7 +81,7 @@ export default function Budget({ tab }) {
     [k, value.icon || DEFAULT_ICONS[k] || '🏷️']
   ));
   ICONS.Income = DEFAULT_ICONS.Income;
-  const c = { ...(dark ? THEMES.dark : THEMES.light), dark };
+  const c = { ...(dark ? THEMES.dark : THEMES.light), dark, accent: BLUE };
   const money = n => preferences.amountsVisible === false ? '••••' : formatMoney(n, preferences);
   const profileName = data.profile?.name?.trim() || data.profile?.username?.trim();
   const hour = new Date().getHours();
@@ -233,7 +233,12 @@ export default function Budget({ tab }) {
 
   const entry = i => (
     <Tap key={i.id} style={[transactionCard, s.between]} onPress={() => openTransaction(i)} onLongPress={() => deleteTransaction(i)}>
-      <Text style={text}>{ICONS[i.category]}  {i.category}{'\n'}{new Date(i.date).toLocaleDateString()}</Text>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text numberOfLines={1} style={[text, { fontWeight: '600' }]}>{ICONS[i.category]}  {i.merchant || i.category}</Text>
+        <Text numberOfLines={1} style={[text, { opacity: 0.65, fontSize: 12 }]}>
+          {[i.merchant ? i.category : i.note, new Date(i.date).toLocaleDateString()].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
       <Text style={[text, { color: i.type === 'income' ? GREEN : RED }]}>{i.type === 'income' ? '+' : '-'} {money(i.amount)}</Text>
     </Tap>
   );
@@ -338,7 +343,7 @@ export default function Budget({ tab }) {
         <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
           <Slide key={tab}>
             {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} chip={chip} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
-            {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />}
+            {tab === 'History' && <TransactionsTab data={data} c={c} text={text} card={card} cats={CATS} historyFilters={historyFilters} updateHistoryFilter={updateHistoryFilter} duplicates={duplicates} filteredTransactions={filteredTransactions} money={money} red={RED} chip={chip} row={row} entry={entry} save={save} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} currencyCode={preferences.defaultCurrency || 'LKR'} />}
             {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
             {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} />}
             {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}

@@ -1,7 +1,9 @@
-import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { budgetStyles as s } from '../styles/budgetStyles';
 import { MerchantPicker } from './MerchantPicker';
+import { CategoryPicker } from './CategoryPicker';
 
 const FORM_TITLES = {
   payday: 'Your payday',
@@ -57,6 +59,9 @@ export function EntryModal({
   onAddCustomMerchant,
   onBrowseMerchants,
 }) {
+  const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
+  const [splitCategoryPickerVisible, setSplitCategoryPickerVisible] = useState(false);
+
   return (
     <Modal visible={!!form} transparent animationType="slide" onRequestClose={() => setForm(null)}>
       <KeyboardAvoidingView behavior="padding" style={s.shade}>
@@ -75,8 +80,16 @@ export function EntryModal({
             </View>
           )}
           {(form?.kind === 'expense' || form?.kind === 'rule') && (
-            <View style={s.wrap}>
-              {Object.keys(cats).map(k => chip(k, cat === k, () => setCat(k)))}
+            <View style={{ gap: 7 }}>
+              <Text style={text}>Category</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Choose category, current ${cat}`}
+                onPress={() => setCategoryPickerVisible(true)}
+                style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
+                <Text style={[text, { fontWeight: '600' }]}>{cats[cat]?.icon || '🏷️'}  {cat}</Text>
+                <Text style={[text, { color: '#8A8F98', fontSize: 20 }]}>›</Text>
+              </Pressable>
             </View>
           )}
           {form?.kind === 'expense' && (cats[cat]?.subcategories || []).length > 0 && (
@@ -156,19 +169,28 @@ export function EntryModal({
           )}
           {form?.kind === 'expense' && (
             <>
-              <Text style={text}>Split part into (optional)</Text>
-              <View style={s.wrap}>
-                {Object.keys(cats).map(k =>
-                  chip(k, splitCat === k, () => setSplitCat(splitCat === k ? null : k))
+              <View style={[s.between, { marginTop: 2 }]}>
+                <Text style={text}>Split category (optional)</Text>
+                {splitCat && (
+                  <Pressable accessibilityRole="button" onPress={() => setSplitCat(null)}>
+                    <Text style={{ color: '#E5484D', fontWeight: '600' }}>Remove</Text>
+                  </Pressable>
                 )}
               </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSplitCategoryPickerVisible(true)}
+                style={[s.between, { backgroundColor: c.soft, borderRadius: 13, padding: 13 }]}>
+                <Text style={text}>{splitCat ? `${cats[splitCat]?.icon || '🏷️'}  ${splitCat}` : 'Choose a category to split'}</Text>
+                <Text style={[text, { color: '#8A8F98', fontSize: 20 }]}>›</Text>
+              </Pressable>
               {splitCat && (
                 <TextInput
                   style={[s.input, { backgroundColor: c.soft, color: c.text }]}
                   value={splitAmount}
                   onChangeText={setSplitAmount}
                   keyboardType="decimal-pad"
-                  placeholder={`Amount for ${splitCat}`}
+                  placeholder={`Amount for ${splitCat} (${currencyCode})`}
                   placeholderTextColor="#888"
                 />
               )}
@@ -195,6 +217,26 @@ export function EntryModal({
           {chip('Cancel', false, () => setForm(null))}
         </ScrollView>
       </KeyboardAvoidingView>
+      <CategoryPicker
+        visible={categoryPickerVisible}
+        categories={cats}
+        selected={cat}
+        c={c}
+        accent={c.accent || '#2E92E4'}
+        title="Choose category"
+        onSelect={setCat}
+        onClose={() => setCategoryPickerVisible(false)}
+      />
+      <CategoryPicker
+        visible={splitCategoryPickerVisible}
+        categories={cats}
+        selected={splitCat}
+        c={c}
+        accent={c.accent || '#2E92E4'}
+        title="Split category"
+        onSelect={setSplitCat}
+        onClose={() => setSplitCategoryPickerVisible(false)}
+      />
     </Modal>
   );
 }

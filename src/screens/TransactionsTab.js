@@ -1,5 +1,17 @@
-import { Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { budgetStyles as s } from '../styles/budgetStyles';
+import { groupCategories } from '../utils/categories';
+
+const DEFAULT_FILTERS = {
+  category: 'All',
+  startDate: '',
+  endDate: '',
+  minAmount: '',
+  maxAmount: '',
+  sort: 'newest',
+};
 
 export function TransactionsTab({
   data,
@@ -18,99 +30,221 @@ export function TransactionsTab({
   entry,
   save,
   onBrowseMerchants,
+  currencyCode,
 }) {
+  const [filtersVisible, setFiltersVisible] = useState(false);
+  const [draftFilters, setDraftFilters] = useState(historyFilters);
+  const [duplicatesExpanded, setDuplicatesExpanded] = useState(false);
+  const activeFilterCount = [
+    historyFilters.category !== 'All',
+    historyFilters.startDate,
+    historyFilters.endDate,
+    historyFilters.minAmount,
+    historyFilters.maxAmount,
+    historyFilters.sort !== 'newest',
+  ].filter(Boolean).length;
+
+  const openFilters = () => {
+    setDraftFilters({ ...historyFilters });
+    setFiltersVisible(true);
+  };
+  const applyFilters = () => {
+    Object.entries(draftFilters).forEach(([key, value]) => {
+      if (key !== 'search' && key !== 'type') updateHistoryFilter(key, value);
+    });
+    setFiltersVisible(false);
+  };
+  const clearDraftFilters = () => setDraftFilters({ ...DEFAULT_FILTERS });
+  const updateDraftFilter = (key, value) =>
+    setDraftFilters(current => ({ ...current, [key]: value }));
+  const sortedLabel = {
+    newest: 'Newest first',
+    oldest: 'Oldest first',
+    highest: 'Highest amount',
+    lowest: 'Lowest amount',
+  }[historyFilters.sort];
+  const activeFilterSummary = [
+    historyFilters.category !== 'All' && historyFilters.category,
+    (historyFilters.startDate || historyFilters.endDate)
+      && `${historyFilters.startDate || '…'} – ${historyFilters.endDate || '…'}`,
+    (historyFilters.minAmount || historyFilters.maxAmount)
+      && `${historyFilters.minAmount || '…'} – ${historyFilters.maxAmount || '…'} ${currencyCode}`,
+  ].filter(Boolean).join('  ·  ');
+
   return (
     <>
       <View style={s.between}>
-        <Text style={[text, { fontWeight: '700' }]}>Transactions</Text>
+        <View style={styles.sectionCopy}>
+          <Text style={[text, { fontSize: 17, fontWeight: '700' }]}>Transactions</Text>
+          <Text style={[text, styles.secondary]}>{filteredTransactions.length} transaction{filteredTransactions.length === 1 ? '' : 's'} · {sortedLabel}</Text>
+        </View>
         {chip('Merchants', false, onBrowseMerchants)}
       </View>
       <TextInput
-        style={[s.input, { backgroundColor: c.card, color: c.text }]}
+        accessibilityLabel="Search transactions"
+        style={[s.input, styles.search, { backgroundColor: c.card, color: c.text }]}
         value={historyFilters.search}
         onChangeText={value => updateHistoryFilter('search', value)}
         placeholder="Search merchant, category or note"
-        placeholderTextColor="#888"
+        placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
       />
-      <View style={s.wrap}>
-        {['All', 'expense', 'income'].map(type =>
-          chip(
-            type === 'All' ? 'All types' : type === 'expense' ? 'Expenses' : 'Income',
-            historyFilters.type === type,
-            () => updateHistoryFilter('type', type)
-          )
-        )}
-      </View>
-      <View style={s.wrap}>
-        {['All', ...Object.keys(cats)].map(category =>
-          chip(category, historyFilters.category === category, () => updateHistoryFilter('category', category))
-        )}
-      </View>
-      <View style={card}>
-        <Text style={text}>Date range</Text>
-        <TextInput
-          style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-          value={historyFilters.startDate}
-          onChangeText={value => updateHistoryFilter('startDate', value)}
-          placeholder="Start YYYY-MM-DD"
-          placeholderTextColor="#888"
-        />
-        <TextInput
-          style={[s.input, { backgroundColor: c.soft, color: c.text }]}
-          value={historyFilters.endDate}
-          onChangeText={value => updateHistoryFilter('endDate', value)}
-          placeholder="End YYYY-MM-DD"
-          placeholderTextColor="#888"
-        />
-        <Text style={text}>Amount range</Text>
+      <View style={s.between}>
         <View style={s.wrap}>
-          <TextInput
-            style={[s.input, { backgroundColor: c.soft, color: c.text, flex: 1 }]}
-            value={historyFilters.minAmount}
-            onChangeText={value => updateHistoryFilter('minAmount', value)}
-            keyboardType="decimal-pad"
-            placeholder="Minimum"
-            placeholderTextColor="#888"
-          />
-          <TextInput
-            style={[s.input, { backgroundColor: c.soft, color: c.text, flex: 1 }]}
-            value={historyFilters.maxAmount}
-            onChangeText={value => updateHistoryFilter('maxAmount', value)}
-            keyboardType="decimal-pad"
-            placeholder="Maximum"
-            placeholderTextColor="#888"
-          />
+          {['All', 'expense', 'income'].map(type =>
+            chip(
+              type === 'All' ? 'All' : type === 'expense' ? 'Expenses' : 'Income',
+              historyFilters.type === type,
+              () => updateHistoryFilter('type', type)
+            )
+          )}
         </View>
+        {chip(activeFilterCount ? `Filters · ${activeFilterCount}` : 'Filters', false, openFilters)}
       </View>
-      <View style={s.wrap}>
-        {[
-          ['newest', 'Newest'],
-          ['oldest', 'Oldest'],
-          ['highest', 'Highest amount'],
-          ['lowest', 'Lowest amount'],
-        ].map(([sort, label]) =>
-          chip(label, historyFilters.sort === sort, () => updateHistoryFilter('sort', sort))
-        )}
-      </View>
-      {duplicates.map(i => (
-        <View key={'d' + i.id} style={card}>
-          {row(`Possible duplicate: ${i.category}`, money(i.amount), red)}
-          <View style={s.wrap}>
-            {chip('Keep both', false, () =>
-              save({ items: data.items.map(x => (x.id === i.id ? { ...x, checked: true } : x)) })
-            )}
-            {chip('Delete copy', true, () =>
-              save({ items: data.items.filter(x => x.id !== i.id) })
-            )}
+      {!!activeFilterSummary && <Text style={[text, styles.activeFilters]}>{activeFilterSummary}</Text>}
+      {duplicates.length > 0 && (
+        <View style={[card, styles.duplicateNotice]}>
+          <View style={s.between}>
+            <View style={styles.sectionCopy}>
+              <Text style={[text, { fontWeight: '700' }]}>Possible duplicates</Text>
+              <Text style={[text, styles.secondary]}>{duplicates.length} transaction{duplicates.length === 1 ? '' : 's'} to review</Text>
+            </View>
+            {chip(duplicatesExpanded ? 'Hide' : 'Review', false, () => setDuplicatesExpanded(value => !value))}
           </View>
-        </View>
-      ))}
-      {filteredTransactions.length === 0 && (
-        <View style={card}>
-          <Text style={text}>No transactions match these filters.</Text>
+          {duplicatesExpanded && duplicates.map(item => (
+            <View key={`duplicate-${item.id}`} style={styles.duplicateCard}>
+              {row(`${item.category} · ${new Date(item.date).toLocaleDateString()}`, money(item.amount), red)}
+              <View style={s.wrap}>
+                {chip('Keep both', false, () =>
+                  save({ items: data.items.map(transaction => (transaction.id === item.id ? { ...transaction, checked: true } : transaction)) })
+                )}
+                {chip('Delete copy', true, () =>
+                  save({ items: data.items.filter(transaction => transaction.id !== item.id) })
+                )}
+              </View>
+            </View>
+          ))}
         </View>
       )}
-      {filteredTransactions.map(entry)}
+      {filteredTransactions.length === 0 ? (
+        <View style={card}>
+          <Text style={[text, styles.emptyTitle]}>
+            {data.items.length === 0 ? 'Your transactions will appear here' : 'No transactions match these filters'}
+          </Text>
+          <Text style={[text, styles.secondary]}>
+            {data.items.length === 0 ? 'Add an expense or income to start building your history.' : 'Try adjusting or clearing your filters.'}
+          </Text>
+        </View>
+      ) : filteredTransactions.map(entry)}
+
+      <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
+        <SafeAreaView style={[styles.filterScreen, { backgroundColor: c.bg }]}>
+          <View style={styles.filterHeader}>
+            <Pressable accessibilityRole="button" onPress={() => setFiltersVisible(false)} hitSlop={10}>
+              <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>
+            </Pressable>
+            <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>Filters & sorting</Text>
+            <Pressable accessibilityRole="button" onPress={applyFilters} hitSlop={10}>
+              <Text style={{ color: c.accent, fontSize: 17, fontWeight: '700' }}>Apply</Text>
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filterContent}>
+            <View style={s.between}>
+              <Text style={[text, styles.filterTitle]}>Category</Text>
+              <Pressable accessibilityRole="button" onPress={clearDraftFilters}>
+                <Text style={{ color: c.accent, fontWeight: '600' }}>Clear all</Text>
+              </Pressable>
+            </View>
+            <View style={s.wrap}>
+              {chip('All categories', draftFilters.category === 'All', () => updateDraftFilter('category', 'All'))}
+            </View>
+            {groupCategories(cats).map(group => (
+              <View key={group.title} style={styles.categoryGroup}>
+                <Text style={[text, styles.groupTitle]}>{group.title}</Text>
+                <View style={s.wrap}>
+                  {group.categories.map(([name]) =>
+                    chip(name, draftFilters.category === name, () => updateDraftFilter('category', name))
+                  )}
+                </View>
+              </View>
+            ))}
+            <View style={styles.filterGroup}>
+              <Text style={[text, styles.filterTitle]}>Date range</Text>
+              <View style={s.wrap}>
+                <TextInput
+                  accessibilityLabel="Start date"
+                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
+                  value={draftFilters.startDate}
+                  onChangeText={value => updateDraftFilter('startDate', value)}
+                  placeholder="Start · YYYY-MM-DD"
+                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                />
+                <TextInput
+                  accessibilityLabel="End date"
+                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
+                  value={draftFilters.endDate}
+                  onChangeText={value => updateDraftFilter('endDate', value)}
+                  placeholder="End · YYYY-MM-DD"
+                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                />
+              </View>
+            </View>
+            <View style={styles.filterGroup}>
+              <Text style={[text, styles.filterTitle]}>Amount range · {currencyCode}</Text>
+              <View style={s.wrap}>
+                <TextInput
+                  accessibilityLabel="Minimum amount"
+                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
+                  value={draftFilters.minAmount}
+                  onChangeText={value => updateDraftFilter('minAmount', value)}
+                  keyboardType="decimal-pad"
+                  placeholder="Minimum"
+                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                />
+                <TextInput
+                  accessibilityLabel="Maximum amount"
+                  style={[s.input, styles.rangeInput, { backgroundColor: c.card, color: c.text }]}
+                  value={draftFilters.maxAmount}
+                  onChangeText={value => updateDraftFilter('maxAmount', value)}
+                  keyboardType="decimal-pad"
+                  placeholder="Maximum"
+                  placeholderTextColor={c.dark ? '#8A8F9B' : '#8A8F98'}
+                />
+              </View>
+            </View>
+            <View style={styles.filterGroup}>
+              <Text style={[text, styles.filterTitle]}>Sort by</Text>
+              <View style={s.wrap}>
+                {[
+                  ['newest', 'Newest'],
+                  ['oldest', 'Oldest'],
+                  ['highest', 'Highest amount'],
+                  ['lowest', 'Lowest amount'],
+                ].map(([sort, label]) =>
+                  chip(label, draftFilters.sort === sort, () => updateDraftFilter('sort', sort))
+                )}
+              </View>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </>
   );
 }
+
+const styles = {
+  sectionCopy: { flex: 1, gap: 3 },
+  secondary: { fontSize: 13, opacity: 0.68 },
+  search: { fontSize: 16 },
+  activeFilters: { fontSize: 12, lineHeight: 18, marginTop: -6 },
+  duplicateNotice: { gap: 12 },
+  duplicateCard: { gap: 8 },
+  emptyTitle: { fontWeight: '700', marginBottom: 4 },
+  filterScreen: { flex: 1 },
+  filterHeader: { minHeight: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20 },
+  filterContent: { padding: 20, paddingBottom: 48, gap: 15 },
+  filterTitle: { fontSize: 15, fontWeight: '700' },
+  categoryGroup: { gap: 7 },
+  groupTitle: { fontSize: 12, letterSpacing: 0.6, fontWeight: '700', opacity: 0.68 },
+  filterGroup: { gap: 8 },
+  rangeInput: { flex: 1, minWidth: 140, fontSize: 15 },
+};
