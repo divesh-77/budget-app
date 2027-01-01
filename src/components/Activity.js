@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {useColomboClock} from '../hooks/useColomboClock';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, {
   Circle,
@@ -9,40 +10,80 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import { activity, periods, pointIndex, linePath, resizeActivityFrame } from '../utils/activity';
-import { MotionPressable } from './AnimatedUI';
+import {
+  precedingTotal,
+  activity,
+  periods,
+  pointIndex,
+  linePath,
+  resizeActivityFrame,
+} from '../utils/activity';
+import { ValueText, MotionPressable } from './AnimatedUI';
 import { useHapticsEnabled, useReduceMotion } from './MotionPreferences';
 
+import Animated, {
+  useAnimatedProps,
+  useSharedValue,
+  withTiming,
+  useDerivedValue,
+} from 'react-native-reanimated';
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedDot = Animated.createAnimatedComponent(Circle);
+
 const names = ['7 days', '30 days', '3 months', '6 months', 'This year'];
-// Interpolate the previous curve at the new dates when the number of buckets changes.
-function useCurve(values, reduced) {
-  const key = values.join(',');
-  const [frame, draw] = useState(values);
-  const previous = useRef(values);
+// Only geometry interpolates. Labels, totals and the selected point always
+// report recorded amounts, including during a change of period or series.
+function Curve({ heights, width, x, index, color, c, gradient, reduced }) {
+  const values = useSharedValue(heights);
   useEffect(() => {
-    const target = key.split(',').map(Number);
-    const source = previous.current;
-    if (reduced || source.join(',') === key) {
-      previous.current = target;
-      draw(target);
+    if (reduced) {
+      values.set(heights);
       return;
     }
-    const start = resizeActivityFrame(source, target.length - 1);
-    let id, origin;
-    const tick = (time) => {
-      origin ??= time;
-      const t = Math.min(1, (time - origin) / 240);
-      previous.current = target.map(
-        (v, i) => v + (start[i] - v) * (1 - t) ** 3,
+    if (values.get().length !== heights.length) {
+      values.set(
+        resizeActivityFrame([...values.get(), 0], heights.length).slice(0, -1),
       );
-      draw(previous.current);
-      if (t < 1) id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [key, reduced]);
-  if (reduced) return values;
-  return frame.length === values.length ? frame : resizeActivityFrame(frame, values.length - 1);
+    }
+    values.set(withTiming(heights, { duration: 215 }));
+  }, [heights, reduced, values]);
+  const path = useDerivedValue(() => linePath(values.get(), width));
+  const stroke = useAnimatedProps(() => ({ d: path.get() }));
+  const area = useAnimatedProps(() => ({
+    d: path.get() + ' L' + (width - 6) + ' 132 L6 132 Z',
+  }));
+  const dot = useAnimatedProps(() => ({
+    cy: 126 - (values.get()[index] ?? 0) * 114,
+  }));
+  return (
+    <>
+      <AnimatedPath animatedProps={area} fill={'url(#' + gradient + ')'} />
+      <AnimatedPath
+        animatedProps={stroke}
+        stroke={color}
+        strokeWidth={2.6}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Line
+        x1={x}
+        x2={x}
+        y1={0}
+        y2={132}
+        stroke={color}
+        strokeOpacity={0.5}
+        strokeDasharray="3 4"
+      />
+      <AnimatedDot
+        cx={x}
+        animatedProps={dot}
+        r={5}
+        fill={c.card}
+        stroke={color}
+        strokeWidth={2.5}
+      />
+    </>
+  );
 }
 
 export function Activity({
@@ -60,23 +101,41 @@ export function Activity({
   const gradient = 'fill' + useId().replace(/[^a-z0-9]/gi, '');
   const haptics = useHapticsEnabled();
   const reduced = useReduceMotion();
-  const points = useMemo(() => activity(items, period), [items, period]);
-  const amounts = points.map((p) => (hidden ? 0 : p[series]));
-  const peak = Math.max(0.01, ...amounts);
-  const total = amounts.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;
-  const frame = useCurve(
-    [...amounts.map((n) => n / peak), total],
-    reduced || hidden,
+  const [compare, toggleCompare] = useState(false);
+  const clock = useColomboClock(true);
+  const today = useMemo(() => new Date(clock.dayIndex * 86400000), [clock.dayIndex]);
+  const points = useMemo(
+    () => activity(items, period, today),
+    [items, period, today],
   );
-  const line = frame.slice(0, -1);
-  const path = linePath(line, width);
+  const amounts = useMemo(
+    () => points.map((p) => (hidden ? 0 : p[series])),
+    [points, hidden, series],
+  );
+  const heights = useMemo(() => {
+    const peak = Math.max(0.01, ...amounts);
+    return amounts.map((n) => n / peak);
+  }, [amounts]);
+  const total = amounts.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;
+  const previous = useMemo(
+    () =>
+      compare && !hidden
+        ? precedingTotal(
+            items,
+            series,
+            points[0].date,
+            today,
+          )
+        : null,
+    [compare, hidden, items, series, points, today],
+  );
   const color = series === 'income' ? c.positive : c.negative;
   const index = Math.min(selection ?? points.length - 1, points.length - 1);
   const x =
     points.length === 1
       ? width / 2
       : 6 + ((width - 12) * index) / (points.length - 1);
-  const y = 126 - line[index] * 114;
+
   function scrub(e) {
     const i = pointIndex(e.nativeEvent.locationX, width, points.length);
     if (i !== selection && haptics)
@@ -121,7 +180,33 @@ export function Activity({
         ))}
       </View>
       {children}
-      <Text
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <Text style={{ color: c.muted, fontSize: 13 }}>
+          {series === 'income' ? 'Income' : 'Expenses'} ·{' '}
+          {names[periods.indexOf(period)]}
+        </Text>
+        {!hidden && (
+          <MotionPressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: compare }}
+            onPress={() => toggleCompare((v) => !v)}
+            hitSlop={8}
+          >
+            <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>
+              {compare ? 'Hide comparison' : 'Compare'}
+            </Text>
+          </MotionPressable>
+        )}
+      </View>
+      <ValueText
         style={{
           fontSize: 26,
           fontWeight: '700',
@@ -129,14 +214,13 @@ export function Activity({
           fontVariant: ['tabular-nums'],
         }}
       >
-        {money(frame.at(-1))}
-      </Text>
-      <Text style={{ fontSize: 13, color: c.muted }}>
-        {points[index].label} ·{' '}
-        <Text style={{ color, fontWeight: '600' }}>
-          {money(amounts[index])}
+        {hidden ? '••••' : money(total)}
+      </ValueText>
+      {previous !== null && (
+        <Text style={{ color: c.muted, fontSize: 13 }}>
+          Previous equal period · {money(previous)}
         </Text>
-      </Text>
+      )}
       <View
         style={{ height: 132 }}
         onLayout={(e) => measure(Math.max(20, e.nativeEvent.layout.width))}
@@ -145,7 +229,11 @@ export function Activity({
         onResponderMove={scrub}
         accessibilityRole="adjustable"
         accessible
-        accessibilityLabel={points[index].label + ' ' + money(amounts[index])}
+        accessibilityLabel={
+          points[index].label +
+          ' ' +
+          (hidden ? 'Hidden' : money(amounts[index]))
+        }
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) =>
           select(
@@ -167,35 +255,59 @@ export function Activity({
                 <Stop offset="100%" stopColor={color} stopOpacity={0.01} />
               </LinearGradient>
             </Defs>
-            <Path
-              d={path + ' L' + (width - 6) + ' 132 L6 132 Z'}
-              fill={'url(#' + gradient + ')'}
-            />
-            <Path
-              d={path}
-              stroke={color}
-              strokeWidth={2.6}
-              fill="none"
-              strokeLinecap="round"
-            />
-            <Line
-              x1={x}
-              x2={x}
-              y1={0}
-              y2={132}
-              stroke={color}
-              strokeOpacity={0.5}
-              strokeDasharray="3 4"
-            />
-            <Circle
-              cx={x}
-              cy={y}
-              r={5}
-              fill={c.card}
-              stroke={color}
-              strokeWidth={2.5}
-            />
+            {[12, 50, 88, 126].map((y) => (
+              <Line
+                key={y}
+                x1={6}
+                x2={width - 6}
+                y1={y}
+                y2={y}
+                stroke={c.border}
+                strokeWidth={0.7}
+              />
+            ))}
+            {!hidden && (
+              <Curve
+                {...{ heights, width, x, index, color, c, gradient, reduced }}
+              />
+            )}
           </Svg>
+          {hidden ? (
+            <Text
+              style={{
+                position: 'absolute',
+                alignSelf: 'center',
+                top: 54,
+                color: c.muted,
+              }}
+            >
+              Amounts hidden
+            </Text>
+          ) : (
+            <View
+              style={{
+                position: 'absolute',
+                left: Math.max(0, Math.min(width - 140, x - 70)),
+                width: Math.min(width, 140),
+                top: heights[index] > 0.5 ? 72 : 1,
+                borderRadius: 12,
+                paddingHorizontal: 8,
+                paddingVertical: 6,
+                backgroundColor: c.soft,
+              }}
+            >
+              <Text style={{ fontSize: 11, color: c.muted }}>
+                {points[index].label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{ fontSize: 13, color, fontWeight: '700' }}
+              >
+                {money(amounts[index])}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

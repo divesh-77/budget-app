@@ -107,6 +107,7 @@ export const quotes = [
 export function colomboClock(ms) {
   const local = ms + 330 * 60000;
   return {
+    dayIndex: Math.floor(local / 86400000),
     quote: quotes[Math.floor(local / 86400000) % quotes.length],
     hour: new Date(local).getUTCHours(),
     next: 3600000 - local % 3600000,
