@@ -133,8 +133,8 @@ Before implementing any feature:
 - Support accessibility and reduced motion.
 - Avoid unnecessary visual clutter.
 - Maintain consistent styling across every screen.
-- Use Indian Rupees as the default currency.
-- Support Indian number formatting.
+- Use Sri Lankan Rupees (LKR) as the default currency.
+- Support Sri Lankan number formatting (`en-LK`).
 
 ## Coding standards
 

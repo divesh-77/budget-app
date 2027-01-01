@@ -8,7 +8,7 @@ import { formatMoney, parseAmount, sumAmounts as sum } from './utils/financial';
 import { getDuplicateTransactions, getLastSevenDays, getMonthSummary } from './utils/calculations';
 import { cancelAllNotifications, cancelBillReminder, scheduleBillReminder } from './services/notifications';
 import { useBudgetData } from './hooks/useBudgetData';
-import { Grow, MotionPressable, Slide, Tap } from './components/AnimatedUI';
+import { Grow, Slide, Tap } from './components/AnimatedUI';
 import { MotionProvider } from './components/MotionPreferences';
 import { Profile } from './components/Profile';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
@@ -251,7 +251,7 @@ export default function Budget({ tab }) {
   const balance = net * months;
   const biggest = Object.keys(CATS)
     .map(k => [k, sum(expenses.filter(i => i.category === k))])
-    .sort((a, b) => b[1] - a[1])[0];
+    .sort((a, b) => b[1] - a[1])[0] || ['None', 0];
   const over = Object.keys(CATS).filter(k => {
     const limit = CATS[k]?.budget || data.limits?.[k] || 0;
     return limit && sum(expenses.filter(i => i.category === k)) > limit;
@@ -323,7 +323,7 @@ export default function Budget({ tab }) {
                   <>
                     {row('Next payday', `${wait} day${wait === 1 ? '' : 's'}`)}
                     {row('Left until then', money(remaining), remaining < 0 ? RED : GREEN)}
-                    {row('Per day', money(Math.max(0, remaining) / wait))}
+                    {row('Per day', money(Math.max(0, remaining) / (wait || 1)))}
                   </>
                 ) : (
                   <Text style={text}>Tap to set your payday</Text>
@@ -502,7 +502,7 @@ export default function Budget({ tab }) {
               {data.goals.map(g => (
                 <Tap key={g.id} style={card} onPress={() => open('deposit', g.id)} onLongPress={() => confirmDelete(() => save({ goals: data.goals.filter(x => x.id !== g.id) }))}>
                   {row(g.name, `${money(g.saved)} / ${money(g.target)}`)}
-                  {bar(g.saved / g.target, GREEN)}
+                  {bar(g.target > 0 ? g.saved / g.target : 0, GREEN)}
                 </Tap>
               ))}
               <Text style={text}>Tap a goal to add money. Press and hold to delete.</Text>
@@ -531,7 +531,7 @@ export default function Budget({ tab }) {
                   {(data.debts || []).map(d => (
                     <Tap key={d.id} style={card} onPress={() => open('pay', d.id)} onLongPress={() => confirmDelete(() => save({ debts: data.debts.filter(x => x.id !== d.id) }))}>
                       {row(d.name, `${money(d.total - d.paid)} left`)}
-                      {bar(d.paid / d.total, GREEN)}
+                      {bar(d.total > 0 ? d.paid / d.total : 0, GREEN)}
                     </Tap>
                   ))}
                   <Text style={text}>Tap a debt to record a payment.</Text>

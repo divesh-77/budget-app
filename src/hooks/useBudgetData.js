@@ -1,30 +1,48 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Appearance } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { loadBudgetData, saveBudgetData } from '../storage/budgetStorage';
 
 export function useBudgetData() {
   const [data, setData] = useState(null);
+  const dataRef = useRef(null);
+  const writeQueueRef = useRef(Promise.resolve());
 
   useFocusEffect(
     useCallback(() => {
       loadBudgetData()
-        .then(next => setData(next))
+        .then(next => {
+          dataRef.current = next;
+          setData(next);
+        })
         .catch(() => Alert.alert('Could not load your data', 'Close the app and open it again.'));
     }, [])
   );
 
-  const save = change => {
-    const next = { ...data, ...change };
-    setData(next);
-    saveBudgetData(next).catch(() => Alert.alert('Could not save'));
-  };
+  const enqueueWrite = useCallback(next => {
+    writeQueueRef.current = writeQueueRef.current
+      .catch(() => {})
+      .then(() => saveBudgetData(next));
+    return writeQueueRef.current;
+  }, []);
 
-  const persist = async change => {
-    const next = { ...data, ...change };
-    await saveBudgetData(next);
+  const save = useCallback(change => {
+    setData(prev => {
+      const base = prev ?? dataRef.current ?? {};
+      const next = typeof change === 'function' ? change(base) : { ...base, ...change };
+      dataRef.current = next;
+      enqueueWrite(next).catch(() => Alert.alert('Could not save'));
+      return next;
+    });
+  }, [enqueueWrite]);
+
+  const persist = useCallback(async change => {
+    const base = dataRef.current ?? {};
+    const next = typeof change === 'function' ? change(base) : { ...base, ...change };
+    dataRef.current = next;
     setData(next);
-  };
+    await enqueueWrite(next);
+  }, [enqueueWrite]);
 
   const setTheme = useCallback(
     dark => Appearance.setColorScheme(dark ? 'dark' : 'light'),

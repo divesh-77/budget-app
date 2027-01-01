@@ -4,7 +4,7 @@ import { AccessibilityInfo } from 'react-native';
 const MotionContext = createContext(false);
 
 export function MotionProvider({ children }) {
-  const [reduceMotion, setReduceMotion] = useState(true);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
     let active = true;

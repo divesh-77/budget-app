@@ -2,11 +2,12 @@ import { Text, View } from 'react-native';
 import { Grow, Tap } from './AnimatedUI';
 
 export function ProgressBar({ progress, color, backgroundColor, height = 10 }) {
+  const safeProgress = Number.isFinite(progress) ? Math.max(0, Math.min(progress, 1)) : 0;
   return (
     <View style={{ height, borderRadius: height / 2, overflow: 'hidden', backgroundColor }}>
       <Grow
         side="width"
-        to={Math.max(0, Math.min(progress, 1))}
+        to={safeProgress}
         style={{ height, backgroundColor: color }}
       />
     </View>
