@@ -11,7 +11,6 @@ import { recordBnplPayment } from './utils/bnpl';
 import { advanceBillingDate } from './utils/subscriptions';
 import { useBudgetData } from './hooks/useBudgetData';
 import { Slide, Tap } from './components/AnimatedUI';
-import { MotionProvider } from './components/MotionPreferences';
 import { Profile } from './components/Profile';
 import { MerchantDirectory } from './components/MerchantDirectory';
 import { ProgressBar, SelectionChip, SummaryRow } from './components/FinancialCards';
@@ -27,7 +26,7 @@ import { BudgetsTab } from './screens/BudgetsTab';
 import { GoalsTab } from './screens/GoalsTab';
 import { SettingsTab } from './screens/SettingsTab';
 
-export default function Budget({ tab }) {
+export default function Budget({ tab, page: routePage, view: routeView }) {
   const { data, save, persist, setTheme } = useBudgetData();
   const systemColorScheme = useColorScheme();
   const landingPageApplied = useRef(false);
@@ -43,8 +42,6 @@ export default function Budget({ tab }) {
   const [manualCategorySelected, setManualCategorySelected] = useState(false);
   const [due, setDue] = useState(new Date());
   const [repeat, setRepeat] = useState('monthly');
-  const [view, setView] = useState('Overview');
-  const [page, setPage] = useState('Limits');
   const [cut, setCut] = useState('');
   const [extra, setExtra] = useState('');
   const [entryDate, setEntryDate] = useState(new Date());
@@ -76,6 +73,8 @@ export default function Budget({ tab }) {
   if (!data) return null;
 
   const preferences = data.preferences || {};
+  const page = routePage || 'Limits';
+  const view = routeView || 'Overview';
   const BLUE = preferences.accentColor || COLORS.blue;
   const CATS = data.categories || DEFAULT_CATS;
   const ICONS = Object.fromEntries(Object.entries(CATS).map(([k, value]) =>
@@ -447,10 +446,7 @@ export default function Budget({ tab }) {
   ];
 
   return (
-    <MotionProvider
-      animationsEnabled={preferences.animationsEnabled !== false}
-      hapticsEnabled={preferences.hapticsEnabled === true}>
-      <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
+    <SafeAreaView edges={['top']} style={[s.screen, { backgroundColor: c.bg }]}>
         <View style={[s.between, s.pad]}>
           <Text style={[s.title, { color: c.text }]}>{tab}</Text>
           {tab === 'Home' && <Profile data={{ ...data, dark }} c={c} onSave={persist} />}
@@ -461,9 +457,9 @@ export default function Budget({ tab }) {
           <ScrollView contentContainerStyle={[s.pad, { paddingBottom: 120 }]}>
             <Slide key={tab}>
               {tab === 'Home' && <DashboardTab data={data} c={c} text={text} card={card} greeting={greeting} spent={spent} income={income} wait={wait} remaining={remaining} days={days} top={top} icons={ICONS} money={money} green={GREEN} red={RED} open={open} bar={bar} row={row} chip={chip} entry={entry} logFavorite={logFavorite} confirmDelete={confirmDelete} save={save} onViewHistory={() => router.replace('/history')} />}
-              {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setPage={setPage} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
-              {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} setView={setView} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
-              {tab === 'Settings' && <SettingsTab data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
+              {tab === 'Budgets' && <BudgetsTab data={data} c={c} text={text} card={card} cats={CATS} icons={ICONS} page={page} setCategoryManagerVisible={setCategoryManagerVisible} income={income} spent={spent} lastSpent={lastSpent} score={score} tips={tips} balance={balance} net={net} cut={cut} setCut={setCut} extra={extra} setExtra={setExtra} whatIf={whatIf} expenses={expenses} rule={rule} today={today} money={money} green={GREEN} red={RED} blue={BLUE} chip={chip} row={row} bar={bar} open={open} />}
+              {tab === 'Plan' && <GoalsTab data={data} c={c} text={text} card={card} view={view} bills={bills} monthly={monthly} yearly={yearly} when={when} removeBill={removeBill} money={money} green={GREEN} accent={BLUE} chip={chip} row={row} bar={bar} open={open} confirmDelete={confirmDelete} save={save} preferences={preferences} logSubscriptionPayment={logSubscriptionPayment} logBnplPayment={logBnplPayment} />}
+              {tab === 'Settings' && <SettingsTab page={routePage} data={{ ...data, dark }} c={c} text={text} open={open} confirmDelete={confirmDelete} save={save} accent={BLUE} />}
             </Slide>
           </ScrollView>
         )}
@@ -489,6 +485,5 @@ export default function Budget({ tab }) {
         {(tab === 'Home' || tab === 'History') && <View style={s.fab}>{chip('+ Add', true, () => open('expense'))}</View>}
         <EntryModal key={form?.sessionId || 'entry-modal'} form={form} setForm={setForm} c={c} text={text} dark={dark} currencyCode={preferences.defaultCurrency || 'LKR'} cats={CATS} cat={cat} setCat={selectCategory} subcategory={subcategory} setSubcategory={setSubcategory} name={name} setName={setName} amount={amount} setAmount={setAmount} note={note} setNote={setNote} entryDate={entryDate} setEntryDate={setEntryDate} fav={fav} setFav={setFav} splitCat={splitCat} setSplitCat={setSplitCat} splitAmount={splitAmount} setSplitAmount={setSplitAmount} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} repeat={repeat} setRepeat={setRepeat} due={due} setDue={setDue} chip={chip} submit={submit} merchant={merchant} onSelectMerchant={selectMerchant} customMerchants={data.customMerchants} recentMerchants={data.recentMerchants} favoriteMerchants={data.favoriteMerchants} onAddCustomMerchant={addCustomMerchant} onBrowseMerchants={() => setMerchantDirectoryVisible(true)} />
       </SafeAreaView>
-    </MotionProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Tap } from '../components/AnimatedUI';
 import { CommitmentManager } from '../components/CommitmentManager';
 import { getBnplSummary } from '../utils/bnpl';
@@ -32,31 +33,32 @@ const FEATURES = [
   },
 ];
 
-export function GoalsTab({
-  data,
-  c,
-  text,
-  card,
-  view,
-  setView,
-  bills,
-  monthly,
-  yearly,
-  when,
-  removeBill,
-  money,
-  green,
-  accent,
-  chip,
-  row,
-  bar,
-  open,
-  confirmDelete,
-  save,
-  preferences,
-  logSubscriptionPayment,
-  logBnplPayment,
-}) {
+export function GoalsTab(props) {
+  const {
+    data,
+    c,
+    text,
+    card,
+    view,
+    bills,
+    monthly,
+    yearly,
+    when,
+    removeBill,
+    money,
+    green,
+    accent,
+    chip,
+    row,
+    bar,
+    open,
+    confirmDelete,
+    save,
+    preferences,
+    logSubscriptionPayment,
+    logBnplPayment,
+  } = props;
+  const router = useRouter();
   const goals = data.goals || [];
   const debts = data.debts || [];
   const bnplSummary = getBnplSummary(data.bnplPlans || []);
@@ -99,7 +101,7 @@ export function GoalsTab({
                     : (data.bnplPlans || []).length}
             c={c}
             accent={accent}
-            onPress={() => setView(feature.name)}
+            onPress={() => router.push(`/goals/${feature.name.toLowerCase()}`)}
           />
         ))}
         {goals.length > 0 && (
@@ -118,7 +120,7 @@ export function GoalsTab({
   return (
     <>
       <View style={styles.subpageHeader}>
-        <Pressable accessibilityRole="button" onPress={() => setView('Overview')} hitSlop={10}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
           <Text style={{ color: accent, fontSize: 16, fontWeight: '600' }}>‹  Plan</Text>
         </Pressable>
         <Text style={[text, { fontSize: 19, fontWeight: '700' }]}>{view}</Text>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Appearance } from 'react-native';
+import { Alert, Appearance, Platform } from 'react-native';
 import { loadBudgetData, saveBudgetData } from '../storage/budgetStorage';
 import { applyBudgetChange } from '../utils/budgetData';
 
@@ -63,7 +63,11 @@ export function BudgetDataProvider({ children }) {
 
   const persist = useCallback(change => update(change, false), [update]);
   const setTheme = useCallback(
-    appearance => Appearance.setColorScheme(appearance === 'system' ? 'auto' : appearance),
+    appearance => {
+      if (Platform.OS !== 'web') {
+        Appearance.setColorScheme(appearance === 'system' ? 'auto' : appearance);
+      }
+    },
     []
   );
 

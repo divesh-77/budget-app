@@ -1,11 +1,24 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { BudgetDataProvider } from '../hooks/useBudgetData';
+import { useColorScheme } from 'react-native';
+import { BudgetDataProvider, useBudgetData } from '../hooks/useBudgetData';
+import { MotionProvider } from '../components/MotionPreferences';
 import { COLORS } from '../theme/theme';
 
-export default function Layout() {
+function AppTabs() {
+  const { data } = useBudgetData();
+  const systemColorScheme = useColorScheme();
+  const preferences = data?.preferences || {};
+  const appearance = preferences.appearance || 'system';
+  const dark = appearance === 'dark' || (appearance === 'system' && systemColorScheme === 'dark');
+
   return (
-    <BudgetDataProvider>
-      <NativeTabs tintColor={COLORS.blue}>
+    <MotionProvider
+      animationsEnabled={preferences.animationsEnabled !== false}
+      hapticsEnabled={preferences.hapticsEnabled === true}>
+      <NativeTabs
+        disableTransparentOnScrollEdge
+        tintColor={preferences.accentColor || COLORS.blue}
+        backgroundColor={dark ? '#111318' : '#FFFFFF'}>
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon sf="house.fill" />
           <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
@@ -27,6 +40,14 @@ export default function Layout() {
           <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
+    </MotionProvider>
+  );
+}
+
+export default function Layout() {
+  return (
+    <BudgetDataProvider>
+      <AppTabs />
     </BudgetDataProvider>
   );
 }

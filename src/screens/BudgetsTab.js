@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/AnimatedUI';
 import { sumAmounts as sum } from '../utils/financial';
@@ -17,7 +18,6 @@ export function BudgetsTab({
   cats,
   icons,
   page,
-  setPage,
   setCategoryManagerVisible,
   income,
   spent,
@@ -43,12 +43,16 @@ export function BudgetsTab({
   bar,
   open,
 }) {
+  const router = useRouter();
   const [expandedCategoryGroup, setExpandedCategoryGroup] = useState('Everyday');
 
   return (
     <>
       <View style={s.wrap}>
-        {['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => setPage(p)))}
+        {['Limits', 'Insights', 'Forecast'].map(p => chip(p, page === p, () => {
+          if (page === p) return;
+          router.dismissTo(p === 'Limits' ? '/budgets' : `/budgets/${p.toLowerCase()}`);
+        }))}
         {chip('Categories', false, () => setCategoryManagerVisible(true))}
       </View>
       {page === 'Insights' &&

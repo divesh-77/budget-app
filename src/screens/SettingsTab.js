@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { CURRENCIES, ACCENT_COLORS, DEFAULT_PREFERENCES, LANDING_PAGES } from '../constants/preferences';
 import { buildDefaultCategories } from '../storage/budgetStorage';
 import { cancelAllNotifications } from '../services/notifications';
@@ -19,8 +20,8 @@ const PAGES = {
   rules: 'Category rules',
 };
 
-export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDelete, save, accent }) {
-  const [page, setPage] = useState(null);
+export function SettingsTab({ page, data: sourceData, c: theme, text, open, confirmDelete, save, accent }) {
+  const router = useRouter();
   const [rateDrafts, setRateDrafts] = useState({});
   const data = { ...sourceData, ...theme, accent };
   const preferences = data.preferences || DEFAULT_PREFERENCES;
@@ -28,9 +29,10 @@ export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDel
   const updatePreferences = change =>
     save({ preferences: { ...preferences, ...change } });
   const selectedAccent = ACCENT_COLORS.find(color => color.value === preferences.accentColor);
+  const openPage = name => router.push(`/settings/${name}`);
   const setOption = (key, value) => {
     updatePreferences({ [key]: value });
-    setPage(null);
+    router.back();
   };
   const currentCurrency = CURRENCIES.find(currency => currency.code === preferences.defaultCurrency) || CURRENCIES[0];
 
@@ -40,7 +42,7 @@ export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDel
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back to settings"
-          onPress={() => setPage(null)}
+          onPress={() => router.back()}
           style={styles.back}>
           <Text style={[text, { color: accent, fontSize: 17 }]}>‹  Settings</Text>
         </Pressable>
@@ -146,7 +148,7 @@ export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDel
                     selected={preferences.defaultCurrency === currency.code}
                     onPress={() => {
                       if (!configured) {
-                        setPage('exchangeRates');
+                        openPage('exchangeRates');
                         return;
                       }
                       setOption('defaultCurrency', currency.code);
@@ -276,22 +278,22 @@ export function SettingsTab({ data: sourceData, c: theme, text, open, confirmDel
     <View style={styles.page}>
       <Text style={[text, styles.intro]}>A little more control, without the clutter.</Text>
       <SettingsGroup title="PERSONALIZATION" c={data}>
-        <SettingRow icon="◐" title="Appearance" detail="System, light or dark" value={labelFor(preferences.appearance)} onPress={() => setPage('appearance')} c={data} />
-        <SettingRow icon="●" title="Accent color" detail="Make the app feel like yours" value={selectedAccent?.name || 'Ocean'} onPress={() => setPage('accent')} c={data} />
-        <SettingRow icon="▣" title="App icon" detail="Choose a home screen icon" value="Default" onPress={() => setPage('appIcon')} c={data} />
-        <SettingRow icon="⌂" title="Default landing page" detail="Where you start each time" value={preferences.landingPage} onPress={() => setPage('landingPage')} c={data} />
-        <SettingRow icon="◉" title="Amount visibility" detail="Keep balances private" value={preferences.amountsVisible === false ? 'Hidden' : 'Visible'} onPress={() => setPage('amounts')} c={data} />
-        <SettingRow icon="✳" title="Motion & haptics" detail="Animation and touch feedback" value="Customize" onPress={() => setPage('motion')} c={data} />
-        <SettingRow icon="☷" title="Transaction layout" detail="Adjust list density" value={preferences.transactionLayout === 'compact' ? 'Compact' : 'Comfortable'} onPress={() => setPage('transactionLayout')} c={data} last />
+        <SettingRow icon="◐" title="Appearance" detail="System, light or dark" value={labelFor(preferences.appearance)} onPress={() => openPage('appearance')} c={data} />
+        <SettingRow icon="●" title="Accent color" detail="Make the app feel like yours" value={selectedAccent?.name || 'Ocean'} onPress={() => openPage('accent')} c={data} />
+        <SettingRow icon="▣" title="App icon" detail="Choose a home screen icon" value="Default" onPress={() => openPage('appIcon')} c={data} />
+        <SettingRow icon="⌂" title="Default landing page" detail="Where you start each time" value={preferences.landingPage} onPress={() => openPage('landingPage')} c={data} />
+        <SettingRow icon="◉" title="Amount visibility" detail="Keep balances private" value={preferences.amountsVisible === false ? 'Hidden' : 'Visible'} onPress={() => openPage('amounts')} c={data} />
+        <SettingRow icon="✳" title="Motion & haptics" detail="Animation and touch feedback" value="Customize" onPress={() => openPage('motion')} c={data} />
+        <SettingRow icon="☷" title="Transaction layout" detail="Adjust list density" value={preferences.transactionLayout === 'compact' ? 'Compact' : 'Comfortable'} onPress={() => openPage('transactionLayout')} c={data} last />
       </SettingsGroup>
       <SettingsGroup title="FINANCIAL PREFERENCES" c={data}>
-        <SettingRow icon="$" title="Default currency" detail={currentCurrency.name} value={currentCurrency.code} onPress={() => setPage('currency')} c={data} />
-        <SettingRow icon="↔" title="Currency display" detail="Choose symbols or currency codes" value="Format" onPress={() => setPage('currencyFormat')} c={data} />
-        <SettingRow icon="＋" title="Secondary currencies" detail="Show converted amounts" value={`${preferences.secondaryCurrencies.length} selected`} onPress={() => setPage('secondaryCurrencies')} c={data} />
-        <SettingRow icon="⌁" title="Exchange rates" detail="Manage private, manual rates" value="Manual" onPress={() => setPage('exchangeRates')} c={data} last />
+        <SettingRow icon="$" title="Default currency" detail={currentCurrency.name} value={currentCurrency.code} onPress={() => openPage('currency')} c={data} />
+        <SettingRow icon="↔" title="Currency display" detail="Choose symbols or currency codes" value="Format" onPress={() => openPage('currencyFormat')} c={data} />
+        <SettingRow icon="＋" title="Secondary currencies" detail="Show converted amounts" value={`${preferences.secondaryCurrencies.length} selected`} onPress={() => openPage('secondaryCurrencies')} c={data} />
+        <SettingRow icon="⌁" title="Exchange rates" detail="Manage private, manual rates" value="Manual" onPress={() => openPage('exchangeRates')} c={data} last />
       </SettingsGroup>
       <SettingsGroup title="DATA & PRIVACY" c={data}>
-        <SettingRow icon="⌕" title="Category rules" detail="Review automatic categorization" value={`${(data.rules || []).length}`} onPress={() => setPage('rules')} c={data} />
+        <SettingRow icon="⌕" title="Category rules" detail="Review automatic categorization" value={`${(data.rules || []).length}`} onPress={() => openPage('rules')} c={data} />
         <SettingRow icon="!" title="Reset all data" detail="Remove saved budgets and transactions" value="" onPress={() => confirmDelete(() => {
           cancelAllNotifications();
           save({
